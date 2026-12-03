@@ -7,7 +7,7 @@ import { leerBanner, leerInscripciones } from './ajustes.ts';
 import { ErrorAdmin, MENSAJE_CONFLICTO, traducirError } from './errores.ts';
 import { ocupacionPorJornada } from './jornadas.ts';
 import type { Repositorio } from './repositorio.ts';
-import type { Administrador, Ajustes, CambiosPostulacion, DatosNuevoUsuario, JornadaAdmin, Pago, Postulacion } from './tipos.ts';
+import type { Administrador, Ajustes, CambiosPostulacion, DatosNuevoUsuario, JornadaAdmin, Ficha, Pago, Postulacion } from './tipos.ts';
 
 export const URL_SUPABASE_POR_DEFECTO = 'https://edvvueaduetlruiushvz.supabase.co';
 export const CLAVE_PUBLICABLE_POR_DEFECTO = 'sb_publishable_S7G3potppIsjlbFQ1sZmBw_y4AH2ToG';
@@ -18,10 +18,20 @@ const COLUMNAS_POSTULACION = [
   'es_antiguo', 'experiencia', 'club_anterior', 'anios_experiencia', 'posicion', 'habilidades', 'modalidad_deseada',
   'equipo_interes', 'tipo_postulacion', 'promociones_declaradas', 'contacto_nombre', 'contacto_parentesco',
   'contacto_telefono', 'contacto_correo', 'programa_sugerido', 'equipos_sugeridos', 'jornada_id', 'jornada_tipo', 'equipo_evaluacion',
-  'monto_estimado', 'desglose', 'equipo_asignado', 'promocion_validada', 'notas_coach', 'creado_en', 'actualizado_en',
+  'monto_estimado', 'desglose', 'evaluacion_horario', 'evaluacion_enviada_en', 'equipo_asignado', 'promocion_validada', 'notas_coach', 'creado_en', 'actualizado_en',
 ].join(',');
 
-const MENSAJES_CREAR_USUARIO: Record<string, string> = {
+const MENSAJE_GENERICO_FUNCION = 'No se pudo completar la operación. Inténtalo de nuevo; si persiste, avisa a quien administra el sitio.';
+
+const MENSAJES_FUNCION: Record<string, string> = {
+  sin_equipo: 'Primero asigna un equipo en «Gestión del coach» y guarda los cambios.',
+  sin_pago_confirmado: 'Confirma el pago antes de enviar el horario: la familia no debe recibirlo sin pagar.',
+  cancelada: 'La postulación está cancelada: no se envía el horario.',
+  no_encontrada: 'La postulación ya no existe.',
+  equipo_sin_horario: 'Este equipo no tiene horario definido en el contenido oficial. Coordina el día y la hora con la familia por WhatsApp.',
+  correo_no_enviado: 'No se pudo enviar el correo. Revisa la configuración de Resend e inténtalo de nuevo.',
+  no_disponible: 'El servicio no respondió. Inténtalo de nuevo en un momento.',
+
   sin_sesion: 'Tu sesión venció. Vuelve a iniciar sesión.',
   sin_permiso: 'Tu cuenta no tiene permiso para crear usuarios.',
   correo_existente: 'Ya existe una cuenta con ese correo.',
@@ -31,6 +41,22 @@ const MENSAJES_CREAR_USUARIO: Record<string, string> = {
   clave_invalida: 'La contraseña temporal debe tener al menos 10 caracteres.',
   clave_debil: 'Esa contraseña temporal es demasiado débil. Usa una más larga o genera una.',
 };
+
+/** Llama a una función de servidor del CRM con la sesión de quien está conectada y traduce sus errores. */
+async function llamarFuncion<T>(db: SupabaseClient, ruta: string, cuerpo: unknown): Promise<T> {
+  const { data: sesion } = await db.auth.getSession();
+  const token = sesion.session?.access_token;
+  if (!token) throw new ErrorAdmin('Tu sesión venció. Vuelve a iniciar sesión.', 'permisos');
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(cuerpo) });
+  } catch {
+    throw new ErrorAdmin('No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.', 'red');
+  }
+  const datos = (await respuesta.json().catch(() => ({}))) as { error?: string } & T;
+  if (respuesta.ok) return datos;
+  throw new ErrorAdmin(MENSAJES_FUNCION[datos.error ?? ''] ?? MENSAJE_GENERICO_FUNCION, datos.error === 'correo_existente' ? 'duplicado' : 'otro');
+}
 
 const hora = (v: string) => v.slice(0, 5);
 
@@ -138,22 +164,15 @@ export async function crearRepositorioSupabase(url: string, clave: string): Prom
     },
 
     async crearUsuario(datos: DatosNuevoUsuario) {
-      const { data: sesion } = await db.auth.getSession();
-      const token = sesion.session?.access_token;
-      if (!token) throw new ErrorAdmin('Tu sesión venció. Vuelve a iniciar sesión.', 'permisos');
-      let respuesta: Response;
-      try {
-        respuesta = await fetch('/api/admin/usuarios', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ nombre: datos.nombre, correo: datos.correo, rol: datos.rol, clave: datos.claveTemporal }),
-        });
-      } catch {
-        throw new ErrorAdmin('No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.', 'red');
-      }
-      const cuerpo = (await respuesta.json().catch(() => ({}))) as { error?: string; administrador?: Administrador };
-      if (respuesta.ok && cuerpo.administrador) return cuerpo.administrador;
-      throw new ErrorAdmin(MENSAJES_CREAR_USUARIO[cuerpo.error ?? ''] ?? 'No se pudo crear la cuenta. Inténtalo de nuevo; si persiste, avisa a quien administra el sitio.', cuerpo.error === 'correo_existente' ? 'duplicado' : 'otro');
+      const cuerpo = await llamarFuncion<{ administrador?: Administrador }>(db, '/api/admin/usuarios', { nombre: datos.nombre, correo: datos.correo, rol: datos.rol, clave: datos.claveTemporal });
+      if (!cuerpo.administrador) throw new ErrorAdmin(MENSAJE_GENERICO_FUNCION, 'otro');
+      return cuerpo.administrador;
+    },
+
+    async enviarCorreoEvaluacion(postulacionId) {
+      const cuerpo = await llamarFuncion<{ evaluacion_horario?: string; evaluacion_enviada_en?: string }>(db, '/api/admin/evaluacion', { id: postulacionId });
+      if (!cuerpo.evaluacion_horario || !cuerpo.evaluacion_enviada_en) throw new ErrorAdmin(MENSAJE_GENERICO_FUNCION, 'otro');
+      return { evaluacion_horario: cuerpo.evaluacion_horario, evaluacion_enviada_en: cuerpo.evaluacion_enviada_en };
     },
 
     async eliminarPostulacion(id) {
@@ -189,6 +208,17 @@ export async function crearRepositorioSupabase(url: string, clave: string): Prom
     async listarPagos(postulacionId) {
       const r = await db.from('pagos').select('*').eq('postulacion_id', postulacionId).order('creado_en', { ascending: true });
       return (comprobar(r as never) ?? []) as Pago[];
+    },
+
+    async leerFicha(postulacionId) {
+      const r = await db.from('fichas').select('postulacion_id,datos,completada_en,enlace_enviado_en,enlace_enviado_canal,actualizado_en').eq('postulacion_id', postulacionId).maybeSingle();
+      return (comprobar(r as never) ?? null) as Ficha | null;
+    },
+
+    async entregarFicha(postulacionId, canal) {
+      const cuerpo = await llamarFuncion<{ enlace?: string; enviado_en?: string }>(db, '/api/admin/ficha', { id: postulacionId, canal });
+      if (!cuerpo.enlace || !cuerpo.enviado_en) throw new ErrorAdmin(MENSAJE_GENERICO_FUNCION, 'otro');
+      return { enlace: cuerpo.enlace, enviado_en: cuerpo.enviado_en };
     },
 
     async listarTodosLosPagos() {

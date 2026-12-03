@@ -1,0 +1,85 @@
+/* /ficha · complementos del formulario largo. Reutiliza .campo, .grupo-opciones y .opcion de postula.css. */
+
+.campo textarea {
+  width: 100%;
+  min-height: 6rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--negro);
+  border: 2px solid var(--borde-campo);
+  border-radius: 0;
+  color: var(--blanco);
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+}
+
+.campo textarea:focus-visible {
+  outline: 3px solid var(--amarillo);
+  outline-offset: 2px;
+  border-color: var(--amarillo);
+}
+
+.campo textarea[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.ficha__intro-seccion {
+  color: var(--texto-2);
+  font-size: var(--t-sm);
+}
+
+.ficha__detalle {
+  padding-left: var(--esp-4);
+  border-left: 3px solid var(--amarillo);
+}
+
+.ficha__barra {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  align-items: center;
+  padding: var(--esp-3) 0;
+  background: var(--negro);
+  border-top: 2px solid var(--linea);
+}
+
+.ficha__guardado {
+  color: var(--texto-2);
+  font-size: var(--t-sm);
+}
+
+.ficha__resumen {
+  display: grid;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+  background: var(--superficie-2);
+  border-left: 4px solid var(--amarillo);
+}
+
+.ficha__resumen p {
+  margin: 0;
+}
+
+.ficha__enlace {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--amarillo);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ficha__enlace:focus-visible {
+  outline: 3px solid var(--amarillo);
+  outline-offset: 2px;
+}
+
+.ficha__precargado {
+  color: var(--texto-2);
+  font-style: italic;
+}

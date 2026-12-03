@@ -5,7 +5,7 @@ Estado: borrador del 25 nov 2026. Reemplaza el flujo de 3 pasos de `docs/diseno/
 ## Decisiones tomadas
 
 - **Lectura:** el informativo se muestra en un visor PDF dentro del sitio (PDF.js cargado solo en esa página). El archivo se comprime a menos de 10 MB (hoy pesa 45 MB). El check «Confirmo que leí completamente el informativo» se habilita al llegar a la última página.
-- **Ficha en dos etapas:** preinscripción breve antes de asignar; ficha definitiva (secciones 1 a 10 del documento de la ficha) por enlace en el correo, a completar el día de la evaluación.
+- **Una sola ficha en dos etapas:** la preinscripción breve es la primera etapa; tras el pago y el horario, la familia recibe un enlace (correo o WhatsApp) para completar la misma ficha (secciones 1 a 10). Lo ya respondido llega precargado.
 - **Equipo y pago:** el sistema sugiere programa y equipos según las respuestas; el monto estimado depende del programa, no del equipo. El coach confirma el equipo final.
 - **Promociones:** las valida el coach en el CRM. El monto estimado se muestra sin descuento.
 - **Pago:** se hace fuera del sitio (transferencia). Los datos bancarios no van en el sitio público: se muestran tras la preinscripción y van en el correo.

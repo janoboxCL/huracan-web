@@ -11,7 +11,7 @@ const site = definida && !definida.includes('pages.dev') ? definida : DOMINIO;
 
 export default defineConfig({
   site,
-  integrations: [sitemap({ filter: (pagina) => !pagina.includes('/postula') && !pagina.includes('/admin') })],
+  integrations: [sitemap({ filter: (pagina) => !pagina.includes('/postula') && !pagina.includes('/admin') && !pagina.includes('/ficha') })],
   output: 'static',
   trailingSlash: 'ignore',
   build: { inlineStylesheets: 'auto' },

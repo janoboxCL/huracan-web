@@ -5,6 +5,7 @@
    se recuerda en sessionStorage durante la pestaña; `?demo=0` lo apaga. Nunca se activa por
    defecto ni sin esa condición: en producción el código de demostración ni siquiera se empaqueta. */
 
+import type { DiaHorario } from '../postulacion/horarios.ts';
 import { esc } from './formato.ts';
 import type { DatosBase } from './demo.ts';
 import { ErrorAdmin } from './errores.ts';
@@ -16,6 +17,7 @@ export interface DatosPagina extends DatosBase {
   programas: Record<string, string>;
   promociones: string[];
   habilidades: Record<string, string>;
+  horarios: DiaHorario[];
   telefonoClub: string;
 }
 

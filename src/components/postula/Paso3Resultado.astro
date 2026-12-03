@@ -27,9 +27,14 @@ import Etiqueta from '../ui/Etiqueta.astro';
       <p class="campo__ayuda" id="res-codigo-ayuda">Guárdalo: lo necesitas al enviar el comprobante.</p>
     </div>
     <div class="bloque" aria-labelledby="res-pago-titulo">
-      <h3 class="bloque__titulo" id="res-pago-titulo">Cómo pagar</h3>
+      <h3 class="bloque__titulo" id="res-pago-titulo">Pasos a seguir</h3>
       <p id="res-correo"></p>
-      <p id="res-pago-texto">Paga y envía el comprobante al head coach.</p>
+      <ol class="pasos-pago" id="res-pasos">
+        <li>Paga el total indicado con los datos de transferencia que te enviamos por correo.</li>
+        <li><strong>Envía el comprobante al head coach por WhatsApp</strong> con tu código, la edad del atleta y si tiene experiencia.</li>
+        <li>El head coach te indicará el equipo y el día y la hora de la evaluación. No hay evaluación sin pago.</li>
+      </ol>
+      <p id="res-pago-texto" hidden></p>
     </div>
     <div class="acciones acciones--pila">
       <Boton href="#" externo tamano="grande" class="js-whatsapp"><span id="whatsapp-texto">Enviar comprobante por WhatsApp</span></Boton>

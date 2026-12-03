@@ -1,0 +1,47 @@
+---
+/* /ficha · ficha de inscripción definitiva. Se llega solo con el enlace personal que envía el club
+   (correo o WhatsApp). El formulario se arma en el navegador desde el esquema compartido
+   (src/lib/ficha/esquema.ts). No se indexa, no está en el sitemap y no se mide con Analytics:
+   la dirección lleva la firma del enlace. */
+import { contenido } from '../../data/contenido';
+import Base from '../../layouts/Base.astro';
+import Header from '../../components/secciones/Header.astro';
+import Footer from '../../components/secciones/Footer.astro';
+import Boton from '../../components/ui/Boton.astro';
+import '../../styles/postula.css';
+import '../../styles/ficha.css';
+
+const datosIsla = {
+  telefono: contenido.contacto.whatsappHeadCoach.replace(/\D/g, ''),
+  pdf: '/documentos/informativo-huracan-2027.pdf',
+};
+---
+
+<Base titulo="Ficha de inscripción 2027" descripcion="Ficha de inscripción de Huracán All Stars, temporada 2027." noindex>
+  <Header slot="header" />
+
+  <div class="postula ficha">
+    <header class="postula__intro contenedor">
+      <p class="postula__sello" aria-hidden="true">Temporada {contenido._temporada}</p>
+      <h1 class="disp postula__titulo">Ficha de <span>inscripción</span></h1>
+      <p class="postula__bajada" id="ficha-bajada">Cargando tu ficha…</p>
+    </header>
+
+    <div class="postula__cuerpo contenedor">
+      <div id="ficha-estado" class="aviso" role="status" aria-live="polite" tabindex="-1" hidden></div>
+      <form id="ficha-form" class="formulario" novalidate hidden></form>
+      <div id="ficha-barra" class="ficha__barra" hidden>
+        <Boton type="button" tamano="grande" class="js-enviar">Enviar la ficha</Boton>
+        <Boton type="button" variante="contorno" tamano="grande" class="js-borrador">Guardar borrador</Boton>
+        <span class="ficha__guardado" id="ficha-guardado" role="status" aria-live="polite"></span>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" id="ficha-datos" set:html={JSON.stringify(datosIsla)} />
+  <script>
+    import '../../components/ficha/ficha.ts';
+  </script>
+
+  <Footer slot="footer" />
+</Base>

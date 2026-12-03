@@ -1141,3 +1141,10 @@ html.visor-abierto {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+
+.pasos-pago {
+  margin: 0 0 var(--espacio-3, 1rem);
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+}

@@ -1,7 +1,7 @@
 /* Capa de acceso a datos del CRM. Las páginas solo conocen esta interfaz: hay una
    implementación real (Supabase, `supabase.ts`) y una de demostración en memoria (`demo.ts`). */
 
-import type { Administrador, Ajustes, CambiosPostulacion, DatosNuevoUsuario, JornadaAdmin, Pago, Postulacion, Usuario } from './tipos.ts';
+import type { Administrador, Ajustes, CambiosPostulacion, DatosNuevoUsuario, JornadaAdmin, Pago, Postulacion, Usuario, CanalFicha, Ficha } from './tipos.ts';
 
 export type ResultadoLogin = { ok: true } | { ok: false; motivo: 'credenciales' | 'red' | 'otro' };
 
@@ -27,12 +27,19 @@ export interface Repositorio {
   /** Borra la postulación y sus pagos. Solo la jefatura (lo exige RLS). */
   eliminarPostulacion(id: string): Promise<void>;
 
+  /** Envía a la familia el correo con el equipo asignado y el horario habitual de ese equipo; exige pago confirmado y equipo. Lanza `ErrorAdmin` con el motivo. */
+  enviarCorreoEvaluacion(postulacionId: string): Promise<{ evaluacion_horario: string; evaluacion_enviada_en: string }>;
+
   /** Cuentas del CRM (solo la jefatura las ve completas). */
   listarAdministradores(): Promise<Administrador[]>;
   /** Crea una cuenta con contraseña temporal; en su primer ingreso deberá cambiarla. Lanza `ErrorAdmin` con el motivo. */
   crearUsuario(datos: DatosNuevoUsuario): Promise<Administrador>;
 
   listarPagos(postulacionId: string): Promise<Pago[]>;
+  /** Ficha de inscripción de la postulación; `null` si todavía no hay enlace enviado ni respuestas. */
+  leerFicha(postulacionId: string): Promise<Ficha | null>;
+  /** Entrega el enlace de la ficha: por correo lo envía el servidor; por WhatsApp y «enlace» lo devuelve para usarlo. */
+  entregarFicha(postulacionId: string, canal: CanalFicha): Promise<{ enlace: string; enviado_en: string }>;
   /** Todos los pagos registrados (para el reporte). */
   listarTodosLosPagos(): Promise<Pago[]>;
   crearPago(postulacionId: string, concepto: string, monto: number): Promise<Pago>;

@@ -32,6 +32,7 @@ const datos = {
   programas: Object.fromEntries(contenido.programas.map((p) => [p.id, p.nombre])),
   promociones: contenido.promociones.map((p) => p.nombre),
   habilidades: Object.fromEntries(HABILIDADES.map((h) => [h.id, h.texto])),
+  horarios: contenido.horarios,
   telefonoClub: contenido.contacto.whatsappHeadCoach.replace(/\D/g, ''),
 };
 

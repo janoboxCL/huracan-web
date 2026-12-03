@@ -23,7 +23,7 @@ const { titulo, descripcion, imagen = imagenSocial, noindex = false } = Astro.pr
 
 /* Google Analytics 4 (flujo «SITIO WEB HURACAN»). Solo en el build publicado y nunca en /admin. */
 const ID_MEDICION = 'G-DH23VSD69E';
-const medir = import.meta.env.PROD && !Astro.url.pathname.startsWith('/admin');
+const medir = import.meta.env.PROD && !Astro.url.pathname.startsWith('/admin') && !Astro.url.pathname.startsWith('/ficha');
 
 const nombreSitio = club.nombre;
 const tituloBase = `${nombreSitio} · Cheerleading en Santiago · Temporada ${contenido._temporada}`;

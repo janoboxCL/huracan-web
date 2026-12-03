@@ -84,17 +84,21 @@ test('código de postulación sin caracteres ambiguos', () => {
   assert.equal(ALFABETO_CODIGO.length, 32);
 });
 
-test('mensaje de WhatsApp incluye código, jornada y equipos', () => {
+test('mensaje de WhatsApp lleva código, edad, experiencia y equipos, sin jornada', () => {
   const m = mensajeWhatsapp({
     atleta: 'Ana Pérez',
     codigo: 'HUR-ABC234',
-    jornada: 'Sábado 5 de diciembre, 12:00 a 14:00',
+    jornada: 'por coordinar con el head coach tras el pago',
+    edad: 12,
+    experiencia: 'sin experiencia',
     equipos: ['Huracán Rockstar'],
     contacto: 'Rosa Pérez',
   });
   assert.match(m, /HUR-ABC234/);
-  assert.match(m, /12:00 a 14:00/);
+  assert.match(m, /comprobante/);
+  assert.match(m, /Edad en 2027: 12 años, sin experiencia/);
   assert.match(m, /Rockstar/);
+  assert.doesNotMatch(m, /Jornada/);
 });
 
 test('mensaje de WhatsApp para grupos de inicio diferido no habla de comprobante ni jornada', () => {

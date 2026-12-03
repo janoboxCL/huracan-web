@@ -6,7 +6,7 @@ export type Estado = (typeof ESTADOS)[number];
 
 export type ProgramaClave = 'recreativo' | 'novice' | 'prep' | 'international';
 export type GrupoJornadaClave = 'youth-junior-senior-prep' | 'open' | 'sin-experiencia-7-19';
-export type TipoJornada = 'jornadas' | 'sin-evaluacion' | 'inicio-diferido' | 'horario-equipo';
+export type TipoJornada = 'jornadas' | 'sin-evaluacion' | 'inicio-diferido' | 'horario-equipo' | 'por-asignar';
 
 export interface Postulacion {
   id: string;
@@ -38,6 +38,10 @@ export interface Postulacion {
   jornada_tipo: TipoJornada;
   /** Equipo en cuyo horario habitual se evalúa (tipo `horario-equipo`). */
   equipo_evaluacion: string | null;
+  /** Día y hora de la evaluación que el head coach envió a la familia (texto libre). */
+  evaluacion_horario: string | null;
+  /** Cuándo se envió a la familia el correo con el equipo y el horario. */
+  evaluacion_enviada_en: string | null;
   monto_estimado: number;
   /** Lo guarda la API: un `Ingreso` por equipo sugerido (ver reglas.ts). */
   desglose: unknown;
@@ -66,6 +70,18 @@ export interface Pago {
   confirmado_en: string | null;
   creado_en: string;
 }
+
+/** Ficha de inscripción definitiva: respuestas de la familia y estado del envío del enlace. */
+export interface Ficha {
+  postulacion_id: string;
+  datos: Record<string, string | boolean | undefined>;
+  completada_en: string | null;
+  enlace_enviado_en: string | null;
+  enlace_enviado_canal: 'correo' | 'whatsapp' | 'enlace' | null;
+  actualizado_en: string;
+}
+
+export type CanalFicha = 'correo' | 'whatsapp' | 'enlace';
 
 export interface JornadaAdmin {
   id: string;

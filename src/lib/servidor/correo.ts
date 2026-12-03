@@ -8,10 +8,6 @@ export interface DatosCorreo {
   atleta: string;
   para: string;
   evaluacion: Evaluacion;
-  /** Texto de la jornada elegida, p. ej. «Viernes 4 de diciembre, 18:00 a 20:00». */
-  jornadaTexto: string | null;
-  /** Evaluación en el horario habitual del equipo elegido, p. ej. «el horario habitual de Xplotion: Miércoles 18:00 a 20:00». */
-  horarioEquipo?: string;
   whatsappHeadCoach: string;
   whatsappTexto: string;
   /** Dirección del gimnasio e indicaciones desde el metro (salen del contenido del club). */
@@ -34,8 +30,7 @@ function lineaJornada(d: DatosCorreo): string {
     const inicios = j.inicios.map((i) => `${i.equipo.replace('Huracán ', '')} comienza en ${i.inicio}`).join('; ');
     return `${inicios}. No pasa por la evaluación de diciembre: el head coach te avisará por WhatsApp.`;
   }
-  if (d.horarioEquipo) return `Tu evaluación es en ${d.horarioEquipo}. Llega 10 minutos antes.`;
-  return d.jornadaTexto ? `Tu evaluación: ${d.jornadaTexto}. Llega 10 minutos antes.` : 'Tu evaluación está por confirmar.';
+  return 'Tu evaluación aún no tiene día ni hora: el head coach te los indicará cuando hayas pagado y le envíes el comprobante.';
 }
 
 /* ── HTML de marca ──────────────────────────────────────────
@@ -96,12 +91,17 @@ function htmlCorreo(d: DatosCorreo, p: { equipos: string; filas: FilaMonto[]; no
   } else {
     pago = bloque('Dudas', parrafo(p.cierre, 'margin:0'));
   }
+  return envolverHtml(`Postulación ${d.codigo} · Huracán All Stars 2027`, `${intro}${codigo}${equipos}${jornada}${montos}${pago}${llegar}`, d);
+}
+
+/** Cascarón común de los correos: cabecera de marca, tarjeta blanca con las filas y pie con el WhatsApp del head coach. */
+function envolverHtml(titulo: string, filas: string, d: { whatsappHeadCoach: string; whatsappTexto: string }): string {
   const numero = d.whatsappHeadCoach.replace(/\D/g, '');
   const contacto = numero
     ? `<a href="https://wa.me/${escapar(numero)}" style="color:${AMARILLO};text-decoration:underline">${escapar(d.whatsappTexto)}</a>`
     : escapar(d.whatsappTexto);
   const pie = `<tr><td align="center" style="background-color:${NEGRO};padding:22px 28px;font-family:${FUENTE};font-size:13px;line-height:20px;color:#D4D4D4"><div style="font-weight:bold;color:#FFFFFF">Head coach · WhatsApp ${contacto}</div><div style="padding-top:8px;color:#A3A3A3">Huracán All Stars · The power from the wind</div></td></tr>`;
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${escapar(`Postulación ${d.codigo} · Huracán All Stars 2027`)}</title></head><body style="margin:0;padding:0;background-color:${NEGRO}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${NEGRO}"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%"><tr><td align="left" style="background-color:${NEGRO};padding:8px 28px 22px 28px;border-bottom:6px solid ${AMARILLO}"><div style="font-family:${FUENTE};font-size:28px;line-height:32px;font-weight:bold;font-style:italic;letter-spacing:1px;text-transform:uppercase;color:${AMARILLO}">HURACÁN ALL STARS</div><div style="padding-top:4px;font-family:${FUENTE};font-size:14px;line-height:20px;color:#FFFFFF">The power from the wind</div></td></tr><tr><td style="background-color:#FFFFFF"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${intro}${codigo}${equipos}${jornada}${montos}${pago}${llegar}</table></td></tr>${pie}</table></td></tr></table></body></html>`;
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${escapar(titulo)}</title></head><body style="margin:0;padding:0;background-color:${NEGRO}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${NEGRO}"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%"><tr><td align="left" style="background-color:${NEGRO};padding:8px 28px 22px 28px;border-bottom:6px solid ${AMARILLO}"><div style="font-family:${FUENTE};font-size:28px;line-height:32px;font-weight:bold;font-style:italic;letter-spacing:1px;text-transform:uppercase;color:${AMARILLO}">HURACÁN ALL STARS</div><div style="padding-top:4px;font-family:${FUENTE};font-size:14px;line-height:20px;color:#FFFFFF">The power from the wind</div></td></tr><tr><td style="background-color:#FFFFFF"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${filas}</table></td></tr>${pie}</table></td></tr></table></body></html>`;
 }
 
 export function construirCorreo(d: DatosCorreo, transferencia: string | undefined): { asunto: string; texto: string; html: string } {
@@ -127,7 +127,7 @@ export function construirCorreo(d: DatosCorreo, transferencia: string | undefine
   const montos = [...filas.map((f) => `${f.etiqueta}: ${f.valor}`), ...notasMontos];
   const cierre = sinPago
     ? `Si tienes dudas, escribe al head coach por WhatsApp (${d.whatsappTexto}) indicando tu código ${d.codigo}.`
-    : `Después de pagar, envía el comprobante al head coach por WhatsApp (${d.whatsappTexto}) indicando tu código ${d.codigo}.${
+    : `Después de pagar, envía el comprobante al head coach por WhatsApp (${d.whatsappTexto}) indicando tu código ${d.codigo}, la edad del atleta y si tiene experiencia. Con eso el head coach te dirá el equipo y el día y la hora de la evaluación.${
         d.correoPagos
           ? ` También puedes enviarlo al correo ${d.correoPagos}, indicando en el asunto el nombre del atleta, quién paga y qué pagas.`
           : ''
@@ -163,23 +163,75 @@ export function construirCorreo(d: DatosCorreo, transferencia: string | undefine
   return { asunto: `Postulación ${d.codigo} · Huracán All Stars 2027`, texto, html };
 }
 
-export async function enviarCorreo(env: Entorno, d: DatosCorreo): Promise<boolean> {
+/** Datos del correo que se envía al confirmar el pago y asignar equipo y horario de evaluación (desde el CRM). */
+export interface DatosCorreoEvaluacion {
+  codigo: string;
+  atleta: string;
+  para: string;
+  /** Equipo asignado por el head coach. */
+  equipo: string;
+  /** Día y hora de la evaluación, tal como los escribió el head coach. */
+  horario: string;
+  whatsappHeadCoach: string;
+  whatsappTexto: string;
+  direccion?: string;
+  comoLlegar?: string[];
+  /** Enlace personal para completar la ficha de inscripción. */
+  enlaceFicha?: string;
+  copiasOcultas?: string[];
+}
+
+/** Botón de enlace con tabla, que es lo que respetan los clientes de correo. */
+function botonEnlace(url: string, texto: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background-color:${AMARILLO};padding:12px 20px"><a href="${escapar(url)}" style="font-family:${FUENTE};font-size:15px;line-height:20px;font-weight:bold;color:${NEGRO};text-decoration:none">${escapar(texto)}</a></td></tr></table>`;
+}
+
+export function construirCorreoEvaluacion(d: DatosCorreoEvaluacion): { asunto: string; texto: string; html: string } {
+  const llegar = d.comoLlegar && d.comoLlegar.length > 0;
+  const texto = [
+    `Confirmamos el pago de la postulación ${d.codigo} de ${d.atleta}.`,
+    '',
+    `Equipo asignado: ${d.equipo}`,
+    `Evaluación: ${d.horario}. Llega 10 minutos antes.`,
+    ...(llegar ? ['', `Cómo llegar${d.direccion ? ` · ${d.direccion}` : ''}:`, ...(d.comoLlegar ?? []).map((paso, k) => `${k + 1}. ${paso}`)] : []),
+    '',
+    ...(d.enlaceFicha ? ['', 'Completa tu ficha (segunda etapa; la primera ya quedó guardada al preinscribirte):', d.enlaceFicha] : []),
+    '',
+    `Si necesitas cambiar el horario, escribe al head coach por WhatsApp (${d.whatsappTexto}) indicando tu código ${d.codigo}.`,
+    '',
+    'Huracán All Stars · The power from the wind',
+  ].join('\n');
+  const intro = `<tr><td style="padding:28px 28px 20px 28px">${parrafo(`Confirmamos el pago de ${d.atleta}.`, 'font-size:17px;line-height:24px;font-weight:bold;margin:0')}</td></tr>`;
+  const codigo = `<tr><td style="padding:0 28px 24px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background-color:${AMARILLO};padding:16px 12px;font-family:${FUENTE};color:${NEGRO}"><div style="font-size:12px;line-height:16px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:${NEGRO}">Código de postulación</div><div style="padding-top:4px;font-size:28px;line-height:34px;font-weight:bold;letter-spacing:2px;color:${NEGRO}">${escapar(d.codigo)}</div></td></tr></table></td></tr>`;
+  const equipo = bloque('Equipo asignado', parrafo(d.equipo, 'font-weight:bold;margin:0'));
+  const evaluacion = bloque('Evaluación', parrafo(d.horario, 'font-weight:bold;margin:0 0 6px') + parrafo('Llega 10 minutos antes.', 'margin:0'));
+  const comoLlegar = llegar
+    ? bloque('Cómo llegar', (d.direccion ? parrafo(d.direccion, 'font-weight:bold;margin:0 0 8px') : '') + (d.comoLlegar ?? []).map((paso, k) => parrafo(`${k + 1}. ${paso}`, 'margin:0 0 4px')).join(''))
+    : '';
+  const ficha = d.enlaceFicha
+    ? bloque('Ficha de inscripción', parrafo('Ya tenemos los datos de tu preinscripción. Con este enlace completas la misma ficha: datos personales, salud, contacto de emergencia y tallas.', 'margin:0 0 8px') + botonEnlace(d.enlaceFicha, 'Completar la ficha'))
+    : '';
+  const cambios = bloque('Cambios', parrafo(`Si necesitas cambiar el horario, escribe al head coach por WhatsApp indicando tu código ${d.codigo}.`, 'margin:0'));
+  const asunto = `Tu evaluación · ${d.codigo} · Huracán All Stars 2027`;
+  return { asunto, texto, html: envolverHtml(asunto, `${intro}${codigo}${equipo}${evaluacion}${ficha}${comoLlegar}${cambios}`, d) };
+}
+
+async function enviarPorResend(env: Entorno, p: { para: string; asunto: string; texto: string; html: string; copiasOcultas?: string[] | undefined }): Promise<boolean> {
   if (!env.RESEND_API_KEY || !env.CORREO_ORIGEN) {
     console.warn('Correo no enviado: faltan RESEND_API_KEY o CORREO_ORIGEN.');
     return false;
   }
-  const { asunto, texto, html } = construirCorreo(d, env.DATOS_TRANSFERENCIA);
-  const copias = [...new Set([env.CORREO_COACH, ...(d.copiasOcultas ?? [])].filter((c): c is string => !!c && c.toLowerCase() !== d.para.toLowerCase()))];
+  const copias = [...new Set([env.CORREO_COACH, ...(p.copiasOcultas ?? [])].filter((c): c is string => !!c && c.toLowerCase() !== p.para.toLowerCase()))];
   const respuesta = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: env.CORREO_ORIGEN,
-      to: [d.para],
+      to: [p.para],
       ...(copias.length > 0 ? { bcc: copias } : {}),
-      subject: asunto,
-      text: texto,
-      html,
+      subject: p.asunto,
+      text: p.texto,
+      html: p.html,
     }),
   });
   if (!respuesta.ok) {
@@ -187,4 +239,53 @@ export async function enviarCorreo(env: Entorno, d: DatosCorreo): Promise<boolea
     return false;
   }
   return true;
+}
+
+export async function enviarCorreo(env: Entorno, d: DatosCorreo): Promise<boolean> {
+  const { asunto, texto, html } = construirCorreo(d, env.DATOS_TRANSFERENCIA);
+  return enviarPorResend(env, { para: d.para, asunto, texto, html, copiasOcultas: d.copiasOcultas });
+}
+
+export async function enviarCorreoEvaluacion(env: Entorno, d: DatosCorreoEvaluacion): Promise<boolean> {
+  const { asunto, texto, html } = construirCorreoEvaluacion(d);
+  return enviarPorResend(env, { para: d.para, asunto, texto, html, copiasOcultas: d.copiasOcultas });
+}
+
+/** Datos del correo que lleva solo el enlace de la ficha (botón «Enviar por correo» del CRM). */
+export interface DatosCorreoFicha {
+  codigo: string;
+  atleta: string;
+  para: string;
+  enlace: string;
+  whatsappHeadCoach: string;
+  whatsappTexto: string;
+  copiasOcultas?: string[];
+}
+
+export function construirCorreoFicha(d: DatosCorreoFicha): { asunto: string; texto: string; html: string } {
+  const texto = [
+    `Completa la ficha de inscripción de ${d.atleta} para la temporada 2027. Es la misma ficha que comenzaste al preinscribirte: la primera etapa ya está guardada y falta la segunda.`,
+    `Código de postulación: ${d.codigo}`,
+    '',
+    'Incluye datos personales, antecedentes deportivos y de salud, contacto de emergencia, tallas y autorizaciones. Puedes guardarla como borrador y terminarla después.',
+    '',
+    d.enlace,
+    '',
+    `Si tienes dudas, escribe al head coach por WhatsApp (${d.whatsappTexto}) indicando tu código ${d.codigo}.`,
+    '',
+    'Huracán All Stars · The power from the wind',
+  ].join('\n');
+  const intro = `<tr><td style="padding:28px 28px 20px 28px">${parrafo(`Completa la ficha de inscripción de ${d.atleta}.`, 'font-size:17px;line-height:24px;font-weight:bold;margin:0')}</td></tr>`;
+  const cuerpo = bloque(
+    'Ficha de inscripción 2027',
+    parrafo('Es la misma ficha que comenzaste al preinscribirte: la primera etapa ya está guardada. Falta completar antecedentes deportivos y de salud, contacto de emergencia, tallas y autorizaciones. Puedes guardarla como borrador y terminarla después.', 'margin:0 0 10px') + botonEnlace(d.enlace, 'Completar la ficha'),
+  );
+  const ayuda = bloque('Dudas', parrafo(`Escribe al head coach por WhatsApp indicando tu código ${d.codigo}.`, 'margin:0'));
+  const asunto = `Ficha de inscripción · ${d.codigo} · Huracán All Stars 2027`;
+  return { asunto, texto, html: envolverHtml(asunto, `${intro}${cuerpo}${ayuda}`, d) };
+}
+
+export async function enviarCorreoFicha(env: Entorno, d: DatosCorreoFicha): Promise<boolean> {
+  const { asunto, texto, html } = construirCorreoFicha(d);
+  return enviarPorResend(env, { para: d.para, asunto, texto, html, copiasOcultas: d.copiasOcultas });
 }

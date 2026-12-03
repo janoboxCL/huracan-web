@@ -51,3 +51,10 @@ export function textoHorarioEquipo(nombre: string, franjas: readonly Franja[]): 
   const corto = nombreCortoEquipo(nombre);
   return franjas.length > 0 ? `el horario habitual de ${corto}: ${textoFranjas(franjas)}` : `el horario habitual de ${corto} (el head coach te lo confirmará)`;
 }
+
+/** Texto del horario de evaluación que se envía a la familia: el horario habitual del equipo asignado.
+ *  `null` si el equipo no tiene horario definido (Spirit, Team Parent): ahí el head coach lo coordina aparte. */
+export function horarioEvaluacionDe(horarios: readonly DiaHorario[], equipo: string): string | null {
+  const franjas = franjasPorEquipo(horarios, [equipo])[equipo] ?? [];
+  return franjas.length > 0 ? `Horario habitual de ${nombreCortoEquipo(equipo)}: ${textoFranjas(franjas)}` : null;
+}

@@ -25,13 +25,12 @@ import {
   mensajeWhatsapp,
   mensajeWhatsappSinCodigo,
   normalizarCelular,
-  textoDiaJornada,
   validarCampo,
   validarTodo,
   type DatosPostulacion,
 } from '../../lib/postulacion/formulario.ts';
 import { COMUNA_OTRA, esComunaDeLista } from '../../lib/postulacion/comunas.ts';
-import { CAMPO_API_A_FORMULARIO, cargarJornadas, enviarPostulacion, modoApiActivo, type JornadaCupo, type ResultadoEnvio } from '../../lib/postulacion/api.ts';
+import { CAMPO_API_A_FORMULARIO, enviarPostulacion, modoApiActivo, type ResultadoEnvio } from '../../lib/postulacion/api.ts';
 
 /* ── Datos del servidor ─────────────────────────────────────── */
 
@@ -47,15 +46,11 @@ interface DatosPagina {
   programas: Record<ProgramaId, string>;
 }
 
-import { nombreCortoEquipo, textoFranjas, textoHorarioEquipo, type Franja } from '../../lib/postulacion/horarios.ts';
+import type { Franja } from '../../lib/postulacion/horarios.ts';
 
 const datosPagina = JSON.parse(document.getElementById('postula-datos')?.textContent ?? 'null') as DatosPagina | null;
 
-const QUIEN_JORNADA: Record<string, string> = {
-  'youth-junior-senior-prep': 'Youth, Junior y Senior Prep',
-  open: 'Open, Open Coed Novice, Prep e International',
-  'sin-experiencia-7-19': 'Atletas sin experiencia (evaluación Novice)',
-};
+
 
 /* ── Estado y almacenamiento de la sesión ───────────────────── */
 
@@ -688,17 +683,7 @@ function configurarPaso2(): void {
 
 /* ── Paso 3 · resultado y confirmación ──────────────────────── */
 
-interface JornadaVista {
-  id: string;
-  dia: string;
-  inicio: string;
-  fin: string;
-}
-
 let evaluacionActual: Evaluacion | null = null;
-let jornadasMostradas: JornadaVista[] = [];
-/** Evita que una respuesta tardía de jornadas pise una pantalla más nueva. */
-let secuencia = 0;
 
 const datosVigentes = (): DatosPostulacion => estado.confirmada?.datos ?? estado.datos;
 
@@ -803,31 +788,6 @@ function htmlMonto(ev: Evaluacion, d: DatosPostulacion): string {
   return partes.join('');
 }
 
-/** Día de una jornada: el de la lista inicial si existe; si no, la fecha en español de Chile. */
-function diaDe(j: { id: string; fecha: string }): string {
-  return datosPagina?.jornadas.find((x) => x.id === j.id)?.dia ?? textoDiaJornada(j.fecha);
-}
-
-function textoCupo(j: JornadaCupo): { agotada: boolean; texto: string } {
-  if (j.disponibles === null) return { agotada: false, texto: '' };
-  if (j.disponibles <= 0) return { agotada: true, texto: 'Sin cupos' };
-  if (j.disponibles <= 5) return { agotada: false, texto: j.disponibles === 1 ? 'Queda 1 cupo' : `Quedan ${j.disponibles} cupos` };
-  return { agotada: false, texto: '' };
-}
-
-function htmlJornadasLista(lista: JornadaCupo[]): string {
-  const opciones = lista
-    .map((jo) => {
-      const cupo = textoCupo(jo);
-      return `<label class="jornada${cupo.agotada ? ' jornada--agotada' : ''}"><input type="radio" name="jornada" value="${esc(jo.id)}" ${cupo.agotada ? 'disabled' : ''} ${jo.id === estado.jornadaId ? 'checked' : ''} />
-        <span><span class="jornada__dia">${esc(diaDe(jo))}</span><span class="jornada__hora">${esc(jo.inicio)} a ${esc(jo.fin)}</span><span class="jornada__quien">${esc(QUIEN_JORNADA[jo.grupo] ?? '')}</span>${cupo.texto ? `<span class="jornada__cupo">${cupo.texto}</span>` : ''}</span></label>`;
-    })
-    .join('');
-  return `<fieldset class="jornadas" id="grupo-jornada" aria-describedby="error-jornada">
-      <legend>Elige tu jornada de evaluación (obligatorio)</legend>${opciones}
-      <p class="campo__error" id="error-jornada" hidden></p></fieldset>`;
-}
-
 /** `Spirit en abril de 2027; Team Parent en enero de 2027`. */
 function textoInicios(ev: Evaluacion): string {
   if (ev.jornada.tipo !== 'inicio-diferido') return '';
@@ -840,52 +800,16 @@ function detalleNota(nota: string): string {
   return corte === -1 ? '' : nota.slice(corte + 2);
 }
 
-/** `true` cuando no hay jornadas de audición abiertas: la evaluación es en el horario habitual del equipo. */
-let modoHorario = false;
-
-function franjasDe(equipo: string): Franja[] {
-  return datosPagina?.franjas[equipo] ?? [];
-}
-
-/** Texto del horario de evaluación: el del equipo sugerido, o el de cada equipo sugerido si son varios. */
-function textoHorarioElegido(): string {
-  const equipos = evaluacionActual?.equipos ?? [];
-  if (equipos.length === 0) return 'por coordinar con el head coach';
-  return equipos.map((e) => textoHorarioEquipo(e.nombre, franjasDe(e.nombre))).join('; o ');
-}
-
-/** La persona no elige equipo: se muestran los horarios de los equipos sugeridos y el head coach confirma cuál corresponde. */
-function pintarHorarioEquipos(ev: Evaluacion, caja: HTMLElement): void {
-  jornadasMostradas = [];
-  estado.jornadaId = '';
-  estado.equipoEvaluacion = '';
-  if (ev.equipos.length === 1) {
-    const unico = ev.equipos[0]?.nombre ?? '';
-    caja.innerHTML = `<p>Tu evaluación es en <strong>${esc(textoHorarioEquipo(unico, franjasDe(unico)))}</strong>.</p>`;
-    return;
-  }
-  const items = ev.equipos
-    .map((e) => {
-      const franjas = franjasDe(e.nombre);
-      const horario = franjas.length > 0 ? textoFranjas(franjas) : 'el head coach te confirmará el horario';
-      return `<li><strong>${esc(nombreCortoEquipo(e.nombre))}</strong>: ${esc(horario)}</li>`;
-    })
-    .join('');
-  caja.innerHTML = `<p>Tu evaluación es en el horario habitual de uno de los equipos sugeridos. El head coach te confirmará cuál corresponde según lo que observe.</p><ul>${items}</ul>`;
-}
-
 const esDiferido = (ev: Evaluacion | null): boolean => ev?.jornada.tipo === 'inicio-diferido';
 
 /** Sin equipo sugerido: se guarda la preinscripción y el head coach orienta por WhatsApp. */
 const esSinEquipo = (ev: Evaluacion | null): boolean => ev !== null && ev.equipos.length === 0;
 
-function textoJornadaElegida(ev: Evaluacion, jornadaId: string, conf: Confirmacion | null = null): string {
+/** Qué se le dice a la persona sobre su evaluación: el día y la hora los asigna el head coach después del pago. */
+function textoJornadaElegida(ev: Evaluacion): string {
   if (ev.jornada.tipo === 'sin-evaluacion') return ev.jornada.motivo === 'sin-equipo' ? 'por coordinar con el head coach' : 'sin evaluación (Tiny); el coach me indicará día y hora de la primera práctica';
   if (ev.jornada.tipo === 'inicio-diferido') return textoInicios(ev);
-  if (conf) return conf.jornadaTexto;
-  if (modoHorario) return textoHorarioElegido();
-  const j = jornadasMostradas.find((x) => x.id === jornadaId);
-  return j ? `${j.dia}, ${j.inicio} a ${j.fin}` : 'por coordinar con el coach';
+  return 'por coordinar con el head coach tras el pago';
 }
 
 /* Mensajes del bloque de confirmación */
@@ -905,17 +829,6 @@ function actualizarEnlaceAlternativo(): void {
   $<HTMLAnchorElement>('.js-whatsapp-alt').href = enlaceWhatsappCon(datosPagina.telefono, mensaje);
 }
 
-function actualizarBotonConfirmar(): void {
-  const ev = evaluacionActual;
-  const boton = $<HTMLButtonElement>('.js-confirmar');
-  const ayuda = $('#confirmar-ayuda');
-  if (!ev) return;
-  const necesitaJornada = ev.jornada.tipo === 'jornadas';
-  const falta = necesitaJornada && !modoHorario && !estado.jornadaId;
-  boton.disabled = falta;
-  ayuda.textContent = falta ? 'Elige una jornada de evaluación para poder confirmar.' : '';
-}
-
 function actualizarEnlaceWhatsapp(): void {
   const conf = estado.confirmada;
   if (!datosPagina || !evaluacionActual || !conf) return;
@@ -923,7 +836,9 @@ function actualizarEnlaceWhatsapp(): void {
   const mensaje = mensajeWhatsapp({
     atleta: nombreAtleta(d),
     codigo: conf.codigo,
-    jornada: textoJornadaElegida(evaluacionActual, conf.jornadaId, conf),
+    jornada: textoJornadaElegida(evaluacionActual),
+    edad: evaluacionActual.edad,
+    experiencia: conf.datos.experiencia === 'con' ? 'con experiencia' : conf.datos.experiencia === 'basica' ? 'con poca experiencia' : 'sin experiencia',
     equipos: evaluacionActual.equipos.map((e) => e.nombre),
     contacto: quienEscribe(d),
     inicioDiferido: esDiferido(evaluacionActual),
@@ -945,13 +860,13 @@ function actualizarAvisoConfirmada(): void {
   if (conf) aviso.textContent = `Ya enviaste esta preinscripción (código ${conf.codigo}). Si cambias datos aquí no se registrará otra: coordina cualquier cambio con el head coach por WhatsApp.`;
 }
 
-/** Jornadas del bloque «Evaluación»: radios con cupos al confirmar, o el texto de lo registrado. */
-async function pintarJornada(ev: Evaluacion, conf: Confirmacion | null): Promise<void> {
+/** Bloque «Evaluación»: no hay jornada que elegir; el head coach asigna día y hora después del pago. */
+function pintarJornada(ev: Evaluacion): void {
   const caja = $('#res-jornada');
   const j = ev.jornada;
   if (j.tipo === 'sin-evaluacion') {
     caja.innerHTML = j.motivo === 'sin-equipo'
-      ? '<p>Por ahora no hay una jornada que elegir. El head coach te contactará por WhatsApp para orientarte y coordinar tu evaluación.</p>'
+      ? '<p>El head coach te contactará por WhatsApp para orientarte y coordinar tu evaluación.</p>'
       : '<p>Los equipos Tiny no tienen evaluación: pasan directo a su primera práctica. El coach te indicará día y hora.</p>';
     return;
   }
@@ -963,45 +878,10 @@ async function pintarJornada(ev: Evaluacion, conf: Confirmacion | null): Promise
           `<li class="aviso-inicio"><span class="aviso-inicio__nombre">${esc(i.equipo)}</span><span class="etiqueta-inicio">Inicio: ${esc(i.inicio)}</span>${detalleNota(notas.get(i.equipo) ?? '') ? `<span class="aviso-inicio__nota">${esc(detalleNota(notas.get(i.equipo) ?? ''))}</span>` : ''}</li>`,
       )
       .join('');
-    caja.innerHTML = `<ul class="avisos-inicio" role="list">${items}</ul><p>No pasan por la evaluación de diciembre, así que no tienes que elegir jornada.</p>`;
+    caja.innerHTML = `<ul class="avisos-inicio" role="list">${items}</ul><p>No pasan por la evaluación de diciembre.</p>`;
     return;
   }
-  if (conf) {
-    caja.innerHTML = conf.jornadaId === ''
-      ? `<p>Tu evaluación es en <strong>${esc(conf.jornadaTexto)}</strong>.</p>`
-      : `<p>Tu jornada de evaluación: <strong>${esc(textoJornadaElegida(ev, conf.jornadaId, conf))}</strong>.</p>`;
-    return;
-  }
-  const mia = ++secuencia;
-  caja.innerHTML = '<p>Cargando las jornadas disponibles…</p>';
-  let todas: JornadaCupo[];
-  try {
-    todas = await cargarJornadas();
-  } catch (error) {
-    if (mia !== secuencia) return;
-    console.warn('No se pudieron cargar las jornadas', error);
-    jornadasMostradas = [];
-    caja.innerHTML = '<p>No pudimos cargar las jornadas de evaluación.</p>';
-    mostrarErrorConfirmar('No pudimos cargar las jornadas. Revisa tu conexión e inténtalo de nuevo, o escribe al head coach por WhatsApp.', true);
-    actualizarBotonConfirmar();
-    return;
-  }
-  if (mia !== secuencia) return;
-  const lista = todas.filter((x) => j.grupos.includes(x.grupo));
-  jornadasMostradas = lista.map((x) => ({ id: x.id, dia: diaDe(x), inicio: x.inicio, fin: x.fin }));
-  const libres = lista.filter((x) => !textoCupo(x).agotada);
-  if (!libres.some((x) => x.id === estado.jornadaId)) estado.jornadaId = '';
-  modoHorario = lista.length === 0;
-  if (modoHorario) {
-    /* Sin jornadas de audición: la evaluación es en el horario habitual del equipo. */
-    pintarHorarioEquipos(ev, caja);
-  } else if (libres.length === 0) {
-    caja.innerHTML = htmlJornadasLista(lista) + '<p>Las jornadas de este grupo ya no tienen cupos.</p>';
-    mostrarErrorConfirmar('No hay jornadas con cupo disponible para tu caso. Escribe al head coach por WhatsApp para coordinar tu evaluación.', true);
-  } else {
-    caja.innerHTML = htmlJornadasLista(lista);
-  }
-  actualizarBotonConfirmar();
+  caja.innerHTML = '<p>El head coach te indicará el día y la hora de tu evaluación una vez que pagues y le envíes el comprobante, con tu edad y si tienes experiencia.</p>';
 }
 
 async function pintarResultado(): Promise<void> {
@@ -1034,11 +914,13 @@ async function pintarResultado(): Promise<void> {
   $('#res-monto-titulo').textContent = dif ? 'Mensualidad' : 'Monto estimado de ingreso';
   const sin = esSinEquipo(ev);
   const sp = dif || sin;
-  $('#res-pago-titulo').textContent = sp ? 'Próximos pasos' : 'Cómo pagar';
-  $('#res-pago-texto').textContent = sin ? 'El head coach te contactará por WhatsApp para orientarte.' : dif ? 'El head coach te avisará por WhatsApp cuando el grupo esté por comenzar.' : 'Paga y envía el comprobante al head coach.';
+  $('#res-pago-titulo').textContent = sp ? 'Próximos pasos' : 'Pasos a seguir';
+  $('#res-pasos').hidden = sp;
+  $('#res-pago-texto').hidden = !sp;
+  $('#res-pago-texto').textContent = sin ? 'El head coach te contactará por WhatsApp para orientarte.' : dif ? 'El head coach te avisará por WhatsApp cuando el grupo esté por comenzar.' : '';
   $('#res-codigo-ayuda').textContent = sp ? 'Guárdalo: lo necesitas cuando escribas al head coach.' : 'Guárdalo: lo necesitas al enviar el comprobante.';
-  $('#res-equipos-nota').textContent = sin ? 'El head coach te orientará para definir el equipo.' : dif ? 'El head coach confirma tu grupo antes del inicio.' : 'El coach confirma tu equipo final en la evaluación.';
-  $('#res-confirmar-texto').textContent = sin ? 'Al confirmar guardamos tu preinscripción. El head coach te contactará por WhatsApp para orientarte.' : dif ? 'Al confirmar guardamos tu preinscripción. El head coach te avisará cuando el grupo esté por comenzar.' : 'Al confirmar guardamos tu preinscripción y reservamos tu jornada. Después te mostramos cómo pagar.';
+  $('#res-equipos-nota').textContent = sin ? 'El head coach te orientará para definir el equipo.' : dif ? 'El head coach confirma tu grupo antes del inicio.' : 'Son equipos posibles según la edad y la experiencia. El head coach asigna tu equipo.';
+  $('#res-confirmar-texto').textContent = sin ? 'Al confirmar guardamos tu preinscripción. El head coach te contactará por WhatsApp para orientarte.' : dif ? 'Al confirmar guardamos tu preinscripción. El head coach te avisará cuando el grupo esté por comenzar.' : 'Al confirmar guardamos tu preinscripción. Después te mostramos los datos de pago y los pasos a seguir.';
   $('#whatsapp-texto').textContent = sp ? 'Escribir al head coach por WhatsApp' : 'Enviar comprobante por WhatsApp';
 
   /* Antes de confirmar: vista previa. Después: código, cómo pagar y WhatsApp. */
@@ -1048,20 +930,18 @@ async function pintarResultado(): Promise<void> {
     $('#res-codigo').textContent = conf.codigo;
     $('#res-correo').textContent = textoCorreo(conf, esDiferido(ev) || esSinEquipo(ev));
     $('#whatsapp-estado').textContent = '';
-    await pintarJornada(ev, conf);
+    pintarJornada(ev);
     actualizarEnlaceWhatsapp();
   } else {
     mostrarErrorConfirmar(null);
-    await pintarJornada(ev, null);
-    actualizarBotonConfirmar();
+    pintarJornada(ev);
+    $<HTMLButtonElement>('.js-confirmar').disabled = false;
   }
   guardarEstado();
 }
 
 /** Texto de cada error del servidor para la persona (español de Chile, sin tecnicismos). */
 const MENSAJES_ERROR: Record<string, string> = {
-  jornada_sin_cupo: 'Esa jornada se llenó mientras completabas el formulario. Elige otra de las que quedan.',
-  jornada_no_disponible: 'Esa jornada ya no está disponible. Elige otra de las que se muestran.',
   sin_equipo_sugerido: 'Con estos datos no encontramos un equipo sugerido. Escribe al head coach por WhatsApp y te orienta.',
   servidor: 'No pudimos guardar tu preinscripción por un problema de nuestro lado. Tus datos siguen aquí: inténtalo de nuevo en un momento o escribe al head coach por WhatsApp.',
   red: 'No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo; tus datos siguen aquí. Si el problema sigue, escribe al head coach por WhatsApp.',
@@ -1071,17 +951,11 @@ async function confirmarPreinscripcion(): Promise<void> {
   const ev = evaluacionActual;
   if (!ev || estado.confirmada) return;
   const boton = $<HTMLButtonElement>('.js-confirmar');
-  const necesitaJornada = ev.jornada.tipo === 'jornadas';
-  if (necesitaJornada && !modoHorario && !estado.jornadaId) {
-    actualizarBotonConfirmar();
-    return;
-  }
   boton.disabled = true;
   mostrarErrorConfirmar(null);
   $('#confirmar-ayuda').textContent = 'Guardando tu preinscripción…';
   const datos = estado.datos;
-  const jornadaId = necesitaJornada && !modoHorario ? estado.jornadaId : null;
-  const r: ResultadoEnvio = await enviarPostulacion(datos, jornadaId, {}, null);
+  const r: ResultadoEnvio = await enviarPostulacion(datos, null, {}, null);
   $('#confirmar-ayuda').textContent = '';
 
   if (r.ok) {
@@ -1089,8 +963,8 @@ async function confirmarPreinscripcion(): Promise<void> {
       codigo: r.codigo,
       correoEnviado: r.correoEnviado,
       datos: { ...datos },
-      jornadaId: jornadaId ?? '',
-      jornadaTexto: textoJornadaElegida(ev, jornadaId ?? ''),
+      jornadaId: '',
+      jornadaTexto: textoJornadaElegida(ev),
     };
     guardarEstado();
     await pintarResultado();
@@ -1122,32 +996,13 @@ async function confirmarPreinscripcion(): Promise<void> {
     return;
   }
 
-  if (r.error === 'jornada_sin_cupo' || r.error === 'jornada_no_disponible') {
-    estado.jornadaId = '';
-    guardarEstado();
-    await pintarJornada(ev, null);
-    mostrarErrorConfirmar(MENSAJES_ERROR[r.error] ?? '');
-    $('#res-error').focus();
-    return;
-  }
-
   /* Servidor, red o sin equipo: mensaje amable, lo escrito se conserva y WhatsApp queda como alternativa. */
   mostrarErrorConfirmar(MENSAJES_ERROR[r.error] ?? MENSAJES_ERROR['servidor'] ?? '', true);
-  actualizarBotonConfirmar();
+  boton.disabled = false;
   $('#res-error').focus();
 }
 
 function configurarPaso3(): void {
-  /* Delegación: los radios de jornada se crean al pintar el resultado. */
-  $('#res-jornada').addEventListener('change', (e) => {
-    const el = e.target as HTMLInputElement;
-    if (el.name !== 'jornada') return;
-    estado.jornadaId = el.value;
-    guardarEstado();
-    mostrarErrorConfirmar(null);
-    actualizarBotonConfirmar();
-  });
-
   $('.js-confirmar').addEventListener('click', () => void confirmarPreinscripcion());
 
   $('.js-whatsapp').addEventListener('click', () => {

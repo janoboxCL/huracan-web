@@ -3,11 +3,13 @@
 import type { Entorno } from './entorno.ts';
 
 export class ErrorSupabase extends Error {
-  constructor(
-    readonly estado: number,
-    readonly mensaje: string,
-  ) {
+  readonly estado: number;
+  readonly mensaje: string;
+
+  constructor(estado: number, mensaje: string) {
     super(`Supabase respondió ${estado}: ${mensaje}`);
+    this.estado = estado;
+    this.mensaje = mensaje;
   }
 }
 

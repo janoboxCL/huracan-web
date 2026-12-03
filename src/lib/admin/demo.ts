@@ -6,11 +6,12 @@
    Solo se carga si `arranque.ts` permite el modo demostración (`import.meta.env.DEV` o
    PUBLIC_ADMIN_DEMO=1); en producción no se incluye en el paquete. */
 
+import { horarioEvaluacionDe, type DiaHorario } from '../postulacion/horarios.ts';
 import { leerBanner, leerInscripciones } from './ajustes.ts';
 import { ErrorAdmin, MENSAJE_CONFLICTO } from './errores.ts';
 import { ocupacionPorJornada } from './jornadas.ts';
 import type { Repositorio } from './repositorio.ts';
-import type { Administrador, Ajustes, CambiosPostulacion, Estado, JornadaAdmin, Pago, Postulacion } from './tipos.ts';
+import type { Administrador, Ajustes, CambiosPostulacion, Estado, Ficha, JornadaAdmin, Pago, Postulacion } from './tipos.ts';
 import {
   JORNADAS_INICIALES,
   evaluarPostulacion,
@@ -76,6 +77,7 @@ interface Estado_ {
 export interface DatosBase {
   equipos: readonly EquipoBase[];
   precios: Precios;
+  horarios?: readonly DiaHorario[];
 }
 
 export function crearEstadoDemo({ equipos, precios }: DatosBase): Estado_ {
@@ -146,6 +148,8 @@ export function crearEstadoDemo({ equipos, precios }: DatosBase): Estado_ {
       jornada_id: jornadaId,
       jornada_tipo: tipoJornada,
       equipo_evaluacion: null,
+      evaluacion_horario: null,
+      evaluacion_enviada_en: null,
       monto_estimado: principal?.total ?? 0,
       desglose: ev.ingresos,
       equipo_asignado: equipoAsignado,
@@ -180,6 +184,8 @@ const esperar = (ms = 120) => new Promise<void>((r) => setTimeout(r, ms));
 
 export function crearRepositorioDemo(datos: DatosBase, almacen: Storage | null): Repositorio {
   let estado: Estado_ = crearEstadoDemo(datos);
+  /* Las fichas de demostración viven solo en memoria: no se respaldan en sessionStorage. */
+  const fichasDemo = new Map<string, Ficha>();
   try {
     const guardado = almacen?.getItem(CLAVE_ALMACEN);
     if (guardado) {
@@ -237,6 +243,19 @@ export function crearRepositorioDemo(datos: DatosBase, almacen: Storage | null):
       guardar();
       return structuredClone(nuevo);
     },
+    async enviarCorreoEvaluacion(postulacionId) {
+      await esperar();
+      const post = estado.postulaciones.find((x) => x.id === postulacionId);
+      if (!post) throw new ErrorAdmin('La postulación ya no existe.', 'no-encontrado');
+      if (!post.equipo_asignado) throw new ErrorAdmin('Primero asigna un equipo en «Gestión del coach» y guarda los cambios.', 'otro');
+      if (!estado.pagos.some((x) => x.postulacion_id === postulacionId && x.confirmado_en)) throw new ErrorAdmin('Confirma el pago antes de enviar el horario: la familia no debe recibirlo sin pagar.', 'otro');
+      const horario = horarioEvaluacionDe(datos.horarios ?? [], post.equipo_asignado);
+      if (!horario) throw new ErrorAdmin('Este equipo no tiene horario definido en el contenido oficial. Coordina el día y la hora con la familia por WhatsApp.', 'otro');
+      post.evaluacion_horario = horario;
+      post.evaluacion_enviada_en = new Date().toISOString();
+      guardar();
+      return { evaluacion_horario: post.evaluacion_horario, evaluacion_enviada_en: post.evaluacion_enviada_en };
+    },
     async eliminarPostulacion(id) {
       await esperar();
       const antes = estado.postulaciones.length;
@@ -265,6 +284,20 @@ export function crearRepositorioDemo(datos: DatosBase, almacen: Storage | null):
       return structuredClone(p);
     },
 
+    async leerFicha(postulacionId) {
+      await esperar();
+      return structuredClone(fichasDemo.get(postulacionId) ?? null);
+    },
+    async entregarFicha(postulacionId, canal) {
+      await esperar();
+      const post = estado.postulaciones.find((x) => x.id === postulacionId);
+      if (!post) throw new ErrorAdmin('La postulación ya no existe.', 'no-encontrado');
+      if (post.estado === 'cancelada') throw new ErrorAdmin('La postulación está cancelada: no se envía la ficha.', 'otro');
+      const ahora = new Date().toISOString();
+      const previa = fichasDemo.get(postulacionId);
+      fichasDemo.set(postulacionId, { postulacion_id: postulacionId, datos: previa?.datos ?? {}, completada_en: previa?.completada_en ?? null, enlace_enviado_en: ahora, enlace_enviado_canal: canal, actualizado_en: ahora });
+      return { enlace: `https://huracanallstars.cl/ficha?i=${postulacionId}&t=demostracion`, enviado_en: ahora };
+    },
     async listarPagos(postulacionId) {
       await esperar(60);
       return structuredClone(estado.pagos.filter((x) => x.postulacion_id === postulacionId));

@@ -966,3 +966,14 @@ a.adm-codigo {
   display: inline;
   margin-left: auto;
 }
+
+.adm-detalles {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--adm-linea, #e5e9ed);
+}
+
+.adm-detalles > summary {
+  cursor: pointer;
+  font-weight: 700;
+}

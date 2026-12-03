@@ -259,6 +259,9 @@ export interface DatosMensaje {
   codigo: string;
   /** Texto de la jornada elegida o, en los grupos de inicio diferido, de cuándo comienzan. */
   jornada: string;
+  /** Edad que cumple el atleta en 2027 y su experiencia: el head coach las pide junto al comprobante. */
+  edad?: number;
+  experiencia?: string;
   equipos: string[];
   /** Quien escribe: apoderado o el propio atleta. */
   contacto: string;
@@ -279,7 +282,7 @@ export function mensajeWhatsapp(m: DatosMensaje): string {
   return [
     `Hola, soy ${m.contacto}.`,
     `Envío el comprobante de pago de la postulación ${m.codigo} de ${m.atleta}.`,
-    `Jornada: ${m.jornada}.`,
+    ...(m.edad !== undefined ? [`Edad en 2027: ${m.edad} años${m.experiencia ? `, ${m.experiencia}` : ''}.`] : []),
     `Equipos sugeridos: ${equipos}.`,
   ].join('\n');
 }

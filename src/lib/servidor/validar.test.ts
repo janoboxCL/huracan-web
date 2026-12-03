@@ -55,7 +55,7 @@ test('el correo escapa HTML y no incluye datos bancarios si no se configuran', (
   const json = JSON.parse(readFileSync(new URL('../../../docs/contenido/huracan-2027.json', import.meta.url), 'utf8')) as { equipos: EquipoBase[] } & ContenidoPrecios;
   const evaluacion = evaluarPostulacion(json.equipos, preciosDesdeContenido(json), { edad: 10, genero: 'dama', experiencia: 'ninguna' });
   const c = construirCorreo(
-    { codigo: 'HUR-ABC234', atleta: '<b>Sofía</b>', para: 'a@b.cl', evaluacion, jornadaTexto: 'Sábado 5 de diciembre, 12:00 a 14:00', whatsappHeadCoach: '+56954959681', whatsappTexto: '+56 9 5495 9681' },
+    { codigo: 'HUR-ABC234', atleta: '<b>Sofía</b>', para: 'a@b.cl', evaluacion, whatsappHeadCoach: '+56954959681', whatsappTexto: '+56 9 5495 9681' },
     undefined,
   );
   assert.ok(!c.html.includes('<b>Sofía</b>'));
@@ -80,7 +80,7 @@ test('comuna: acepta una de la lista o el texto libre de «otra», pero no la et
 const contenido = JSON.parse(readFileSync(new URL('../../../docs/contenido/huracan-2027.json', import.meta.url), 'utf8')) as { equipos: EquipoBase[] } & ContenidoPrecios;
 const correoDe = (p: Parameters<typeof evaluarPostulacion>[2], transferencia?: string, atleta = 'Sofía Pérez') =>
   construirCorreo(
-    { codigo: 'HUR-ABC234', atleta, para: 'a@b.cl', evaluacion: evaluarPostulacion(contenido.equipos, preciosDesdeContenido(contenido), p), jornadaTexto: 'Sábado 5 de diciembre, 12:00 a 14:00', whatsappHeadCoach: '+56954959681', whatsappTexto: '+56 9 5495 9681' },
+    { codigo: 'HUR-ABC234', atleta, para: 'a@b.cl', evaluacion: evaluarPostulacion(contenido.equipos, preciosDesdeContenido(contenido), p), whatsappHeadCoach: '+56954959681', whatsappTexto: '+56 9 5495 9681' },
     transferencia,
   );
 
@@ -124,7 +124,6 @@ test('correo: incluye «Cómo llegar» con dirección e indicaciones cuando se e
     atleta: 'Atleta Prueba',
     para: 'familia@example.com',
     evaluacion: evaluarPostulacion(contenido.equipos, preciosDesdeContenido(contenido), { edad: 10, genero: 'dama', experiencia: 'ninguna' }),
-    jornadaTexto: 'Sábado 5 de diciembre, 12:00 a 14:00',
     whatsappHeadCoach: '+56900000000',
     whatsappTexto: '+56 9 0000 0000',
   };
@@ -144,7 +143,6 @@ test('correo: ofrece el correo de pagos como alternativa solo cuando se entrega 
     atleta: 'Atleta Prueba',
     para: 'familia@example.com',
     evaluacion: evaluarPostulacion(contenido.equipos, preciosDesdeContenido(contenido), { edad: 10, genero: 'dama', experiencia: 'ninguna' }),
-    jornadaTexto: 'Sábado 5 de diciembre, 12:00 a 14:00',
     whatsappHeadCoach: '+56900000000',
     whatsappTexto: '+56 9 0000 0000',
   };

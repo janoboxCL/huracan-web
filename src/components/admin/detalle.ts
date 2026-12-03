@@ -17,7 +17,9 @@ import {
   telefonoLegible,
   textoJornada,
 } from '../../lib/admin/formato.ts';
-import type { CambiosPostulacion, Estado, JornadaAdmin, Pago, Postulacion } from '../../lib/admin/tipos.ts';
+import { CAMPOS, SECCIONES, campoVisible, esMenorDeEdad, sinCamposOcultos, textoRespuesta, type Datos } from '../../lib/ficha/esquema.ts';
+import { horarioEvaluacionDe } from '../../lib/postulacion/horarios.ts';
+import type { CambiosPostulacion, Estado, Ficha, JornadaAdmin, Pago, Postulacion } from '../../lib/admin/tipos.ts';
 import { activarPistas, avisar, CLAVE_FILTROS, consulta, enfocarAviso, insignia, ocupar } from './ui.ts';
 
 interface FilaDesglose {
@@ -67,8 +69,8 @@ async function iniciar(): Promise<void> {
     if (!codigo) return noEncontrada('Falta el código de la postulación en la dirección.');
     const p = await ctx.repo.obtenerPostulacion(codigo);
     if (!p) return noEncontrada(`No existe una postulación con el código «${codigo}». Revisa el código o vuelve a la lista.`);
-    const [pagos, jornadas] = await Promise.all([ctx.repo.listarPagos(p.id), ctx.repo.listarJornadas()]);
-    new Detalle(ctx, p, pagos, jornadas).pintar();
+    const [pagos, jornadas, ficha] = await Promise.all([ctx.repo.listarPagos(p.id), ctx.repo.listarJornadas(), ctx.repo.leerFicha(p.id).catch(() => null)]);
+    new Detalle(ctx, p, pagos, jornadas, ficha).pintar();
     document.title = `${nombreAtleta(p)} · Postulación · Administración`;
   } catch (e) {
     mostrarErrorGeneral(e, () => location.reload());
@@ -91,6 +93,7 @@ class Detalle {
     private p: Postulacion,
     private pagos: Pago[],
     private jornadas: JornadaAdmin[],
+    private ficha: Ficha | null,
   ) {}
 
   private get jornada(): JornadaAdmin | undefined {
@@ -129,6 +132,8 @@ class Detalle {
         <nav class="adm-saltos" aria-label="Ir a una sección de la ficha">
           <a class="adm-btn adm-btn--chico" href="#d-gestion">Ir a gestión</a>
           <a class="adm-btn adm-btn--chico" href="#d-pagos">Ir a pagos</a>
+          <a class="adm-btn adm-btn--chico" href="#d-evaluacion">Ir a evaluación</a>
+          <a class="adm-btn adm-btn--chico" href="#d-ficha">Ir a ficha</a>
         </nav>
       </header>
 
@@ -244,14 +249,148 @@ class Detalle {
               <button type="submit" class="adm-btn" data-registrar>Registrar pago</button>
             </form>
           </section>
+          <section class="adm-tarjeta" aria-labelledby="d-evaluacion">
+            <h2 id="d-evaluacion" class="adm-h2">Evaluación</h2>
+            <div data-evaluacion></div>
+          </section>
+          <section class="adm-tarjeta" aria-labelledby="d-ficha">
+            <h2 id="d-ficha" class="adm-h2">Ficha de inscripción</h2>
+            <div data-ficha></div>
+          </section>
           ${this.ctx.admin.rol === 'coach' ? '' : this.htmlEliminar()}
         </div>
       </div>`;
 
     this.pintarGestion();
     this.pintarPagos();
+    this.pintarEvaluacion();
+    this.pintarFicha();
     this.conectar();
     activarPistas(this.raiz);
+  }
+
+
+  /* ── Ficha de inscripción: envío del enlace y respuestas de la familia ── */
+
+  private pintarFicha(): void {
+    const cont = consulta<HTMLElement>('[data-ficha]');
+    const { p, ficha } = this;
+    const cancelada = p.estado === 'cancelada';
+    const canal = { correo: 'por correo', whatsapp: 'por WhatsApp', enlace: 'copiando el enlace' } as const;
+    let estadoTxt = 'Segunda etapa sin enviar: la familia todavía no tiene el enlace.';
+    if (ficha?.completada_en) estadoTxt = `Ficha completa (segunda etapa enviada) el ${fechaHora(ficha.completada_en)}.`;
+    else if (ficha && Object.keys(ficha.datos).length > 0) estadoTxt = `Segunda etapa en borrador: la familia la guardó el ${fechaHora(ficha.actualizado_en)} y no la ha enviado.`;
+    else if (ficha?.enlace_enviado_en) estadoTxt = `Segunda etapa pendiente. Enlace enviado ${ficha.enlace_enviado_canal ? canal[ficha.enlace_enviado_canal] : ''} el ${fechaHora(ficha.enlace_enviado_en)}. La familia todavía no guarda ni envía respuestas.`;
+    const aviso = ficha?.enlace_enviado_en && (ficha.completada_en || Object.keys(ficha.datos).length > 0) ? `<p class="adm-nota">Enlace enviado ${ficha.enlace_enviado_canal ? canal[ficha.enlace_enviado_canal] : ''} el ${esc(fechaHora(ficha.enlace_enviado_en))}.</p>` : '';
+    cont.innerHTML = `
+      <p class="adm-tenue">Es una sola ficha en dos etapas. Primera etapa: la preinscripción (ya registrada arriba). Segunda etapa: la familia completa el resto con un enlace (salud, contacto de emergencia, tallas, autorizaciones). El correo de evaluación ya incluye el enlace; aquí puedes reenviarlo o enviarlo por otro canal.</p>
+      <p class="adm-nota">Primera etapa: completa el ${esc(fechaHora(p.creado_en))}.</p>
+      <p><strong>${esc(estadoTxt)}</strong></p>
+      ${aviso}
+      ${cancelada ? '<p class="adm-alerta">La postulación está cancelada: no se envía la ficha.</p>' : ''}
+      <div class="adm-acciones">
+        <button type="button" class="adm-btn adm-btn--primario" data-ficha-canal="correo" ${cancelada ? 'disabled' : ''}>Enviar por correo</button>
+        <button type="button" class="adm-btn adm-btn--whatsapp" data-ficha-canal="whatsapp" ${cancelada ? 'disabled' : ''}>Enviar por WhatsApp</button>
+        <button type="button" class="adm-btn" data-ficha-canal="enlace" ${cancelada ? 'disabled' : ''}>Copiar enlace</button>
+      </div>
+      <div class="adm-aviso" data-aviso-ficha role="status" aria-live="polite" hidden></div>
+      ${ficha && Object.keys(ficha.datos).length > 0 ? this.htmlRespuestas(ficha) : ''}`;
+  }
+
+  private htmlRespuestas(ficha: Ficha): string {
+    const datos = ficha.datos as Datos;
+    const ctx = { esMenor: esMenorDeEdad(String(datos['fecha_nacimiento'] ?? this.p.fecha_nacimiento), new Date()) };
+    const limpios = sinCamposOcultos(datos, ctx);
+    const secciones = SECCIONES.map((s) => {
+      const filas = CAMPOS.filter((c) => c.seccion === s.id && campoVisible(c, limpios, ctx))
+        .map((c) => ({ c, texto: textoRespuesta(c, limpios) }))
+        .filter((f) => f.texto !== '' && !(f.c.tipo === 'check' && f.texto === 'No' && f.c.id !== 'acepta_imagen'));
+      if (filas.length === 0) return '';
+      return `<h3 class="adm-h3">${esc(s.titulo)}</h3><dl class="adm-datos">${filas.map((f) => dato(esc(f.c.etiqueta), esc(f.texto))).join('')}</dl>`;
+    }).join('');
+    return `<details class="adm-detalles"><summary>Ver las respuestas de la familia${ficha.completada_en ? '' : ' (borrador)'}</summary>${secciones}</details>`;
+  }
+
+  private async entregarFicha(canal: 'correo' | 'whatsapp' | 'enlace', boton: HTMLButtonElement): Promise<void> {
+    const aviso = consulta<HTMLElement>('[data-aviso-ficha]');
+    if (canal === 'correo' && !window.confirm(`Se enviará a ${this.p.contacto_correo} un correo con el enlace de la ficha. ¿Continuar?`)) return;
+    const digitos = this.p.contacto_telefono.replace(/\D/g, '');
+    if (canal === 'whatsapp' && !/^569\d{8}$/.test(digitos)) return avisar(aviso, 'error', 'El teléfono no tiene formato de celular chileno: no se puede abrir WhatsApp. Envía el enlace por correo.');
+    /* WhatsApp se abre antes de esperar al servidor: así el navegador no bloquea la ventana. */
+    const ventana = canal === 'whatsapp' ? window.open('about:blank', '_blank') : null;
+    const liberar = ocupar(boton, 'Un momento…');
+    try {
+      const r = await this.ctx.repo.entregarFicha(this.p.id, canal);
+      this.ficha = (await this.ctx.repo.leerFicha(this.p.id).catch(() => null)) ?? this.ficha;
+      this.pintarFicha();
+      const nuevoAviso = consulta<HTMLElement>('[data-aviso-ficha]');
+      if (canal === 'whatsapp') {
+        const texto = `Hola ${this.p.contacto_nombre}, te escribimos del club Huracán All Stars. Completa la ficha de inscripción de ${nombreAtleta(this.p)} aquí: ${r.enlace}`;
+        const destino = `https://wa.me/${digitos}?text=${encodeURIComponent(texto)}`;
+        if (ventana) ventana.location.href = destino;
+        avisar(nuevoAviso, 'ok', 'Se abrió WhatsApp con el mensaje y el enlace. Envíalo desde allí.');
+      } else if (canal === 'enlace') {
+        try {
+          await navigator.clipboard.writeText(r.enlace);
+          avisar(nuevoAviso, 'ok', 'Enlace copiado. Pégalo donde quieras enviarlo.');
+        } catch {
+          avisar(nuevoAviso, 'info', `No se pudo copiar automáticamente. Copia este enlace: ${r.enlace}`);
+        }
+      } else {
+        avisar(nuevoAviso, 'ok', `Correo enviado a ${this.p.contacto_correo}.`);
+      }
+    } catch (e) {
+      ventana?.close();
+      avisar(consulta<HTMLElement>('[data-aviso-ficha]'), 'error', e instanceof ErrorAdmin ? e.message : 'No se pudo entregar la ficha.');
+    } finally {
+      liberar();
+    }
+  }
+
+  /* ── Evaluación: horario que se envía a la familia ─────────── */
+
+  private pintarEvaluacion(): void {
+    const cont = consulta<HTMLElement>('[data-evaluacion]');
+    const { p } = this;
+    const hayPago = this.pagos.some((x) => x.confirmado_en);
+    const horario = p.equipo_asignado ? horarioEvaluacionDe(this.ctx.datos.horarios, p.equipo_asignado) : null;
+    const enviada = p.evaluacion_enviada_en
+      ? `<p class="adm-alerta">Correo enviado el ${esc(fechaHora(p.evaluacion_enviada_en))} a ${esc(p.contacto_correo)}: ${esc(p.evaluacion_horario ?? '')}.</p>`
+      : '';
+    const faltantes: string[] = [];
+    if (p.estado === 'cancelada') faltantes.push('La postulación está cancelada.');
+    if (!p.equipo_asignado) faltantes.push('Selecciona el equipo en «Gestión del coach» y guarda los cambios.');
+    else if (!horario) faltantes.push('Este equipo no tiene horario definido en el contenido oficial: coordina el día y la hora por WhatsApp.');
+    if (!hayPago) faltantes.push('Confirma el pago en «Pagos».');
+    const bloqueada = faltantes.length > 0;
+    cont.innerHTML = `
+      <p class="adm-tenue">La evaluación es en el horario habitual del equipo que selecciones. Al enviar, la familia recibe por correo el equipo, el horario y los datos del club.</p>
+      <dl class="adm-datos">
+        ${dato('Equipo asignado', p.equipo_asignado ? esc(p.equipo_asignado) : '<span class="adm-tenue">Sin asignar</span>')}
+        ${dato('Horario de evaluación', horario ? esc(horario) : '<span class="adm-tenue">No disponible</span>')}
+      </dl>
+      ${enviada}
+      ${bloqueada ? `<ul class="adm-lista-puntos">${faltantes.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+      <form data-evaluacion-form novalidate>
+        <div class="adm-aviso" data-aviso-evaluacion role="status" aria-live="polite" hidden></div>
+        <button type="submit" class="adm-btn adm-btn--primario" data-enviar-evaluacion ${bloqueada ? 'disabled' : ''}>${p.evaluacion_enviada_en ? 'Reenviar correo' : 'Enviar correo con el horario'}</button>
+      </form>`;
+  }
+
+  private async enviarEvaluacion(): Promise<void> {
+    const aviso = consulta<HTMLElement>('[data-aviso-evaluacion]');
+    if (!window.confirm(`Se enviará un correo a ${this.p.contacto_correo} con el equipo ${this.p.equipo_asignado} y su horario habitual. ¿Continuar?`)) return;
+    const liberar = ocupar(consulta<HTMLButtonElement>('[data-enviar-evaluacion]'), 'Enviando…');
+    try {
+      const r = await this.ctx.repo.enviarCorreoEvaluacion(this.p.id);
+      this.p = { ...this.p, evaluacion_horario: r.evaluacion_horario, evaluacion_enviada_en: r.evaluacion_enviada_en };
+      this.pintarEvaluacion();
+      avisar(consulta<HTMLElement>('[data-aviso-evaluacion]'), 'ok', 'Correo enviado a la familia.');
+    } catch (e) {
+      avisar(aviso, 'error', e instanceof ErrorAdmin ? e.message : 'No se pudo enviar el correo.');
+    } finally {
+      liberar();
+    }
   }
 
   /* ── Eliminar (solo jefatura; RLS lo vuelve a exigir) ────────── */
@@ -423,6 +562,7 @@ class Detalle {
       this.p = await this.ctx.repo.actualizarPostulacion(this.p.id, cambios, this.p.actualizado_en);
       this.pintarGestion();
       this.pintarPagos();
+      this.pintarEvaluacion();
       avisar(aviso, 'ok', plan.aviso ? `Cambios guardados. Atención: ${plan.aviso}` : 'Cambios guardados.');
     } catch (e) {
       if (e instanceof ErrorAdmin && e.tipo === 'conflicto') this.avisarConflicto(aviso, e.message);
@@ -472,6 +612,7 @@ class Detalle {
         concepto.value = this.pagos.length === 0 ? 'Inscripción, ropa y primera mensualidad' : '';
       }
     }
+    this.pintarEvaluacion();
   }
 
   private async registrarPago(): Promise<void> {
@@ -574,6 +715,14 @@ class Detalle {
     consulta<HTMLFormElement>('[data-pago-nuevo]').addEventListener('submit', (e) => {
       e.preventDefault();
       void this.registrarPago();
+    });
+    consulta('[data-ficha]').addEventListener('click', (e) => {
+      const boton = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-ficha-canal]');
+      if (boton) void this.entregarFicha(boton.getAttribute('data-ficha-canal') as 'correo' | 'whatsapp' | 'enlace', boton);
+    });
+    consulta('[data-evaluacion]').addEventListener('submit', (e) => {
+      e.preventDefault();
+      void this.enviarEvaluacion();
     });
     consulta('[data-pagos]').addEventListener('click', (e) => {
       const destino = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
