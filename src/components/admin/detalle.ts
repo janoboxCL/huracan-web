@@ -20,7 +20,8 @@ import {
   textoJornada,
 } from '../../lib/admin/formato.ts';
 import { CAMPOS, SECCIONES, campoVisible, esMenorDeEdad, sinCamposOcultos, textoRespuesta, type Datos } from '../../lib/ficha/esquema.ts';
-import { horarioEvaluacionDe } from '../../lib/postulacion/horarios.ts';
+import { hoyEnChile, opcionesHorarioEvaluacion } from '../../lib/postulacion/horario-evaluacion.ts';
+import type { Postulante } from '../../lib/postulacion/reglas.ts';
 import type { CambiosPostulacion, Estado, Ficha, JornadaAdmin, Pago, Postulacion } from '../../lib/admin/tipos.ts';
 import { activarPistas, avisar, CLAVE_FILTROS, consulta, enfocarAviso, insignia, ocupar } from './ui.ts';
 
@@ -203,6 +204,11 @@ class Detalle {
         </div>
 
         <div class="adm-ficha__columna">
+          <section class="adm-tarjeta" aria-labelledby="d-evaluacion">
+            <h2 id="d-evaluacion" class="adm-h2">Confirmar pago y enviar evaluación</h2>
+            <div data-evaluacion></div>
+          </section>
+
           <section class="adm-tarjeta" aria-labelledby="d-gestion">
             <h2 id="d-gestion" class="adm-h2">Gestión del coach</h2>
             <form data-gestion novalidate>
@@ -233,6 +239,7 @@ class Detalle {
           <section class="adm-tarjeta" aria-labelledby="d-pagos">
             <h2 id="d-pagos" class="adm-h2">Pagos</h2>
             <div data-pagos></div>
+            <details class="adm-detalles"><summary>Registrar otro pago o un pago en efectivo</summary>
             <form data-pago-nuevo class="adm-pago-nuevo" novalidate>
               <h3 class="adm-h3">Registrar un pago</h3>
               <div class="adm-campo">
@@ -252,10 +259,7 @@ class Detalle {
               <div class="adm-aviso" data-aviso-pago role="status" aria-live="polite" hidden></div>
               <button type="submit" class="adm-btn" data-registrar>Registrar pago</button>
             </form>
-          </section>
-          <section class="adm-tarjeta" aria-labelledby="d-evaluacion">
-            <h2 id="d-evaluacion" class="adm-h2">Evaluación</h2>
-            <div data-evaluacion></div>
+            </details>
           </section>
           <section class="adm-tarjeta" aria-labelledby="d-ficha">
             <h2 id="d-ficha" class="adm-h2">Ficha de inscripción</h2>
@@ -351,50 +355,177 @@ class Detalle {
     }
   }
 
-  /* ── Evaluación: horario que se envía a la familia ─────────── */
+  /* ── Confirmar pago y enviar la evaluación (un solo paso) ───── */
+
+  private postulante(): Postulante {
+    const { p } = this;
+    return {
+      edad: p.edad_2027,
+      genero: p.sexo,
+      experiencia: p.experiencia,
+      ...(p.modalidad_deseada ? { modalidad: p.modalidad_deseada as NonNullable<Postulante['modalidad']> } : {}),
+      habilidades: p.habilidades,
+      esAntiguo: p.es_antiguo,
+    };
+  }
+
+  private opcionesHorario(equipo: string) {
+    return opcionesHorarioEvaluacion({
+      equipo,
+      equipos: this.ctx.datos.equipos,
+      horarios: this.ctx.datos.horarios,
+      jornadas: this.jornadas,
+      postulante: this.postulante(),
+      hoy: hoyEnChile(),
+    });
+  }
 
   private pintarEvaluacion(): void {
     const cont = consulta<HTMLElement>('[data-evaluacion]');
     const { p } = this;
-    const hayPago = this.pagos.some((x) => x.confirmado_en);
-    const horario = p.equipo_asignado ? horarioEvaluacionDe(this.ctx.datos.horarios, p.equipo_asignado) : null;
+    /* Se conservan las elecciones de quien está trabajando cuando el panel se vuelve a pintar. */
+    const previo = {
+      equipo: cont.querySelector<HTMLSelectElement>('#c-equipo')?.value,
+      horario: cont.querySelector<HTMLSelectElement>('#c-horario')?.value,
+      concepto: cont.querySelector<HTMLInputElement>('#c-concepto')?.value,
+      monto: cont.querySelector<HTMLInputElement>('#c-monto')?.value,
+    };
+    const equipos = this.ctx.datos.equipos;
+    const equipo = previo.equipo ?? p.equipo_asignado ?? p.equipos_sugeridos[0] ?? '';
+    const sugeridos = equipos.filter((e) => p.equipos_sugeridos.includes(e.nombre));
+    const otros = equipos.filter((e) => !p.equipos_sugeridos.includes(e.nombre));
+    const opcion = (n: string) => `<option value="${esc(n)}"${n === equipo ? ' selected' : ''}>${esc(n)}</option>`;
+
+    const confirmados = this.pagos.filter((x) => x.confirmado_en);
+    const sinConfirmar = this.pagos.filter((x) => !x.confirmado_en);
+    const sumaConfirmada = confirmados.reduce((t, x) => t + x.monto, 0);
+    const pagoHtml =
+      confirmados.length > 0
+        ? `<p class="adm-nota">Pago confirmado: ${esc(peso(sumaConfirmada))} de ${esc(peso(p.monto_estimado))} estimados.</p>`
+        : sinConfirmar.length > 0
+          ? `<p class="adm-nota">Al continuar se confirmará el pago ya registrado: ${esc(sinConfirmar.map((x) => `${x.concepto} (${peso(x.monto)})`).join('; '))}.</p>`
+          : `<div class="adm-campo">
+              <label for="c-concepto">Concepto del pago</label>
+              <input id="c-concepto" name="concepto" maxlength="120" required value="${esc(previo.concepto ?? 'Inscripción, ropa y primera mensualidad')}" />
+            </div>
+            <div class="adm-campo">
+              <label for="c-monto">Monto recibido, en pesos</label>
+              <input id="c-monto" name="monto" type="number" min="1" step="1" inputmode="numeric" required value="${esc(previo.monto ?? String(Math.max(p.monto_estimado, 0) || ''))}" aria-describedby="c-monto-ayuda" />
+              <p class="adm-ayuda" id="c-monto-ayuda">Se propone el monto estimado de la preinscripción. Corrígelo si la familia transfirió otro valor.</p>
+            </div>`;
+
+    const { origen, opciones } = equipo ? this.opcionesHorario(equipo) : { origen: 'ninguno' as const, opciones: [] };
+    const horarioHtml =
+      opciones.length === 0
+        ? '<p class="adm-alerta">Este equipo no tiene horario definido en el contenido oficial: coordina el día y la hora por WhatsApp.</p>'
+        : `<div class="adm-campo">
+            <label for="c-horario">Horario de la evaluación</label>
+            <select id="c-horario" name="horario" aria-describedby="c-horario-ayuda">${opciones
+              .map((o) => `<option value="${esc(o.jornadaId ?? '')}"${previo.horario === (o.jornadaId ?? '') ? ' selected' : ''}>${esc(o.texto)}</option>`)
+              .join('')}</select>
+            <p class="adm-ayuda" id="c-horario-ayuda">${
+              origen === 'jornadas'
+                ? 'Son las prácticas generales de evaluación abiertas para este atleta. Desde la semana siguiente la evaluación será en el horario habitual del equipo.'
+                : 'Ya no quedan jornadas generales vigentes: la evaluación es en el horario habitual del equipo.'
+            }</p>
+          </div>`;
+
     const enviada = p.evaluacion_enviada_en
       ? `<p class="adm-alerta">Correo enviado el ${esc(fechaHora(p.evaluacion_enviada_en))} a ${esc(p.contacto_correo)}: ${esc(p.evaluacion_horario ?? '')}.</p>`
       : '';
-    const faltantes: string[] = [];
-    if (p.estado === 'cancelada') faltantes.push('La postulación está cancelada.');
-    if (!p.equipo_asignado) faltantes.push('Selecciona el equipo en «Gestión del coach» y guarda los cambios.');
-    else if (!horario) faltantes.push('Este equipo no tiene horario definido en el contenido oficial: coordina el día y la hora por WhatsApp.');
-    if (!hayPago) faltantes.push('Confirma el pago en «Pagos».');
-    const bloqueada = faltantes.length > 0;
+    const cancelada = p.estado === 'cancelada';
     cont.innerHTML = `
-      <p class="adm-tenue">La evaluación es en el horario habitual del equipo que selecciones. Al enviar, la familia recibe por correo el equipo, el horario y los datos del club.</p>
-      <dl class="adm-datos">
-        ${dato('Equipo asignado', p.equipo_asignado ? esc(p.equipo_asignado) : '<span class="adm-tenue">Sin asignar</span>')}
-        ${dato('Horario de evaluación', horario ? esc(horario) : '<span class="adm-tenue">No disponible</span>')}
-      </dl>
+      <p class="adm-tenue">Un solo paso: confirma el equipo (por lo general, el que sugiere el sistema), registra el pago y la familia recibe por correo el equipo, el horario y el enlace para completar la ficha.</p>
       ${enviada}
-      ${bloqueada ? `<ul class="adm-lista-puntos">${faltantes.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+      ${cancelada ? '<p class="adm-alerta">La postulación está cancelada: no se envía el horario.</p>' : ''}
       <form data-evaluacion-form novalidate>
+        <div class="adm-campo">
+          <label for="c-equipo">Equipo</label>
+          <select id="c-equipo" name="equipo">
+            <option value=""${equipo ? '' : ' selected'}>Selecciona un equipo</option>
+            ${sugeridos.length ? `<optgroup label="Sugeridos por el sistema">${sugeridos.map((e) => opcion(e.nombre)).join('')}</optgroup>` : ''}
+            <optgroup label="${sugeridos.length ? 'Otros equipos' : 'Equipos'}">${otros.map((e) => opcion(e.nombre)).join('')}</optgroup>
+          </select>
+        </div>
+        ${horarioHtml}
+        ${pagoHtml}
         <div class="adm-aviso" data-aviso-evaluacion role="status" aria-live="polite" hidden></div>
-        <button type="submit" class="adm-btn adm-btn--primario" data-enviar-evaluacion ${bloqueada ? 'disabled' : ''}>${p.evaluacion_enviada_en ? 'Reenviar correo' : 'Enviar correo con el horario'}</button>
+        <button type="submit" class="adm-btn adm-btn--primario" data-enviar-evaluacion ${cancelada || opciones.length === 0 || !equipo ? 'disabled' : ''}>${
+          p.evaluacion_enviada_en ? 'Reenviar correo' : confirmados.length > 0 ? 'Asignar equipo y enviar correo' : 'Confirmar pago y enviar correo'
+        }</button>
       </form>`;
   }
 
   private async enviarEvaluacion(): Promise<void> {
     const aviso = consulta<HTMLElement>('[data-aviso-evaluacion]');
-    if (!window.confirm(`Se enviará un correo a ${this.p.contacto_correo} con el equipo ${this.p.equipo_asignado} y su horario habitual. ¿Continuar?`)) return;
-    const liberar = ocupar(consulta<HTMLButtonElement>('[data-enviar-evaluacion]'), 'Enviando…');
+    const equipo = consulta<HTMLSelectElement>('#c-equipo').value;
+    if (!equipo) return avisar(aviso, 'error', 'Selecciona el equipo.');
+    const horarioSel = this.raiz.querySelector<HTMLSelectElement>('#c-horario');
+    if (!horarioSel) return avisar(aviso, 'error', 'Este equipo no tiene horario definido: coordina el día y la hora por WhatsApp.');
+    const jornadaId = horarioSel.value || null;
+    const textoHorario = horarioSel.selectedOptions[0]?.textContent ?? '';
+
+    const confirmados = this.pagos.filter((x) => x.confirmado_en);
+    const sinConfirmar = this.pagos.filter((x) => !x.confirmado_en);
+    let nuevoPago: { concepto: string; monto: number } | null = null;
+    if (confirmados.length === 0 && sinConfirmar.length === 0) {
+      const concepto = consulta<HTMLInputElement>('#c-concepto').value.trim();
+      const montoTxt = consulta<HTMLInputElement>('#c-monto').value.trim();
+      const monto = Number(montoTxt);
+      if (!concepto) return avisar(aviso, 'error', 'Escribe el concepto del pago.');
+      if (montoTxt === '' || !Number.isInteger(monto) || monto < 1) return avisar(aviso, 'error', 'El monto debe ser un número entero de pesos mayor que cero, sin puntos ni signos.');
+      nuevoPago = { concepto, monto };
+    }
+
+    const accionPago = confirmados.length > 0 ? '' : nuevoPago ? `se registrará y confirmará un pago de ${peso(nuevoPago.monto)}, ` : 'se confirmará el pago registrado, ';
+    if (!window.confirm(`Al continuar ${accionPago}el equipo será ${equipo} y se enviará un correo a ${this.p.contacto_correo} con el horario «${textoHorario}» y el enlace de la ficha. ¿Continuar?`)) return;
+
+    const liberar = ocupar(consulta<HTMLButtonElement>('[data-enviar-evaluacion]'), 'Procesando…');
+    const hecho: string[] = [];
     try {
-      const r = await this.ctx.repo.enviarCorreoEvaluacion(this.p.id);
-      this.p = { ...this.p, evaluacion_horario: r.evaluacion_horario, evaluacion_enviada_en: r.evaluacion_enviada_en };
-      this.pintarEvaluacion();
-      avisar(consulta<HTMLElement>('[data-aviso-evaluacion]'), 'ok', 'Correo enviado a la familia.');
+      if (confirmados.length === 0) {
+        if (nuevoPago) this.pagos.push(await this.ctx.repo.crearPago(this.p.id, nuevoPago.concepto, nuevoPago.monto));
+        for (const pago of this.pagos.filter((x) => !x.confirmado_en)) {
+          const i = this.pagos.findIndex((x) => x.id === pago.id);
+          this.pagos[i] = await this.ctx.repo.confirmarPago(pago.id, this.ctx.usuario.id);
+        }
+        hecho.push('pago confirmado');
+      }
+      const cambios: CambiosPostulacion = {};
+      if (equipo !== this.p.equipo_asignado) cambios.equipo_asignado = equipo;
+      const siguiente = estadoTrasConfirmarPago(this.p.estado);
+      if (siguiente) cambios.estado = siguiente;
+      if (Object.keys(cambios).length > 0) {
+        this.p = await this.ctx.repo.actualizarPostulacion(this.p.id, cambios, this.p.actualizado_en);
+        hecho.push('equipo asignado');
+      }
+      await this.ctx.repo.enviarCorreoEvaluacion(this.p.id, jornadaId);
+      await this.refrescar();
+      avisar(consulta<HTMLElement>('[data-aviso-evaluacion]'), 'ok', `Listo: ${hecho.length ? hecho.join(', ') + ' y ' : ''}correo enviado a ${this.p.contacto_correo}.`);
     } catch (e) {
-      avisar(aviso, 'error', e instanceof ErrorAdmin ? e.message : 'No se pudo enviar el correo.');
+      await this.refrescar().catch(() => undefined);
+      const razon = e instanceof ErrorAdmin ? e.message : 'No se pudo completar el envío.';
+      const previo = hecho.length ? ` Ya quedó hecho: ${hecho.join(', ')}.` : '';
+      avisar(consulta<HTMLElement>('[data-aviso-evaluacion]'), 'error', `${razon}${previo}`);
     } finally {
       liberar();
     }
+  }
+
+  /** Vuelve a leer la postulación y sus pagos, sin perder lo que se escribió en las notas o la promoción. */
+  private async refrescar(): Promise<void> {
+    const { notas, promo } = this.valoresForm();
+    const sucioAntes = notas !== (this.p.notas_coach || null) || promo !== this.p.promocion_validada;
+    const [fresca, pagos] = await Promise.all([this.ctx.repo.obtenerPostulacion(this.p.codigo), this.ctx.repo.listarPagos(this.p.id)]);
+    if (fresca) this.p = fresca;
+    this.pagos = pagos;
+    this.pintarGestion();
+    if (sucioAntes) {
+      consulta<HTMLTextAreaElement>('#g-notas').value = notas ?? '';
+      consulta<HTMLSelectElement>('#g-promo').value = promo ?? '';
+      this.actualizarSucio();
+    }
+    this.pintarPagos();
   }
 
   private htmlEdicion(): string {
@@ -466,48 +597,18 @@ class Detalle {
     return `<section class="adm-tarjeta adm-peligro" aria-labelledby="d-eliminar">
             <h2 id="d-eliminar" class="adm-h2">Eliminar inscripción</h2>
             <p class="adm-tenue">Borra la inscripción y sus pagos de forma definitiva. Úsalo solo para pruebas o duplicados: no se puede deshacer.</p>
-            <button type="button" class="adm-btn adm-btn--peligro" data-eliminar-abrir>Eliminar esta inscripción…</button>
-            <form data-eliminar-form hidden novalidate>
-              <div class="adm-campo">
-                <label for="e-codigo">Para confirmar, escribe el código <strong>${esc(this.p.codigo)}</strong></label>
-                <input id="e-codigo" name="codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-              </div>
-              <div class="adm-aviso" data-aviso-eliminar role="alert" hidden></div>
-              <button type="submit" class="adm-btn adm-btn--peligro" data-eliminar-confirmar disabled>Eliminar definitivamente</button>
-              <button type="button" class="adm-btn adm-btn--tenue" data-eliminar-cancelar>Cancelar</button>
-            </form>
+            <button type="button" class="adm-btn adm-btn--peligro" data-eliminar-abrir>Eliminar esta inscripción</button>
+            <div class="adm-aviso" data-aviso-eliminar role="alert" hidden></div>
           </section>`;
   }
 
   private conectarEliminar(): void {
     const abrir = document.querySelector<HTMLButtonElement>('[data-eliminar-abrir]');
     if (!abrir) return;
-    const form = consulta<HTMLFormElement>('[data-eliminar-form]');
-    const campo = consulta<HTMLInputElement>('#e-codigo');
-    const confirmar = consulta<HTMLButtonElement>('[data-eliminar-confirmar]');
     const aviso = consulta<HTMLElement>('[data-aviso-eliminar]');
-    const coincide = () => campo.value.trim().toUpperCase() === this.p.codigo.toUpperCase();
-
-    abrir.addEventListener('click', () => {
-      form.hidden = false;
-      abrir.hidden = true;
-      campo.focus();
-    });
-    consulta('[data-eliminar-cancelar]').addEventListener('click', () => {
-      form.hidden = true;
-      abrir.hidden = false;
-      campo.value = '';
-      confirmar.disabled = true;
-      avisar(aviso, 'error', '');
-      abrir.focus();
-    });
-    campo.addEventListener('input', () => {
-      confirmar.disabled = !coincide();
-    });
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!coincide()) return;
-      const liberar = ocupar(confirmar, 'Eliminando…');
+    abrir.addEventListener('click', async () => {
+      if (!window.confirm(`¿Eliminar definitivamente la inscripción ${this.p.codigo} de ${nombreAtleta(this.p)} y sus pagos? No se puede deshacer.`)) return;
+      const liberar = ocupar(abrir, 'Eliminando…');
       try {
         await this.ctx.repo.eliminarPostulacion(this.p.id);
         this.saliendo = true;
@@ -787,6 +888,11 @@ class Detalle {
     consulta('[data-ficha]').addEventListener('click', (e) => {
       const boton = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-ficha-canal]');
       if (boton) void this.entregarFicha(boton.getAttribute('data-ficha-canal') as 'correo' | 'whatsapp' | 'enlace', boton);
+    });
+    consulta('[data-evaluacion]').addEventListener('change', (e) => {
+      if ((e.target as HTMLElement).id !== 'c-equipo') return;
+      this.pintarEvaluacion();
+      consulta<HTMLSelectElement>('#c-equipo').focus();
     });
     consulta('[data-evaluacion]').addEventListener('submit', (e) => {
       e.preventDefault();

@@ -29,6 +29,7 @@ const MENSAJES_FUNCION: Record<string, string> = {
   cancelada: 'La postulación está cancelada: no se envía el horario.',
   no_encontrada: 'La postulación ya no existe.',
   equipo_sin_horario: 'Este equipo no tiene horario definido en el contenido oficial. Coordina el día y la hora con la familia por WhatsApp.',
+  horario_no_disponible: 'Ese horario ya no está disponible para este atleta. Vuelve a elegirlo en la lista.',
   correo_no_enviado: 'No se pudo enviar el correo. Revisa la configuración de Resend e inténtalo de nuevo.',
   no_disponible: 'El servicio no respondió. Inténtalo de nuevo en un momento.',
 
@@ -169,8 +170,8 @@ export async function crearRepositorioSupabase(url: string, clave: string): Prom
       return cuerpo.administrador;
     },
 
-    async enviarCorreoEvaluacion(postulacionId) {
-      const cuerpo = await llamarFuncion<{ evaluacion_horario?: string; evaluacion_enviada_en?: string }>(db, '/api/admin/evaluacion', { id: postulacionId });
+    async enviarCorreoEvaluacion(postulacionId, jornadaId) {
+      const cuerpo = await llamarFuncion<{ evaluacion_horario?: string; evaluacion_enviada_en?: string }>(db, '/api/admin/evaluacion', { id: postulacionId, ...(jornadaId ? { jornada_id: jornadaId } : {}) });
       if (!cuerpo.evaluacion_horario || !cuerpo.evaluacion_enviada_en) throw new ErrorAdmin(MENSAJE_GENERICO_FUNCION, 'otro');
       return { evaluacion_horario: cuerpo.evaluacion_horario, evaluacion_enviada_en: cuerpo.evaluacion_enviada_en };
     },

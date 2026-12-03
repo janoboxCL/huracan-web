@@ -6,7 +6,8 @@
    Solo se carga si `arranque.ts` permite el modo demostración (`import.meta.env.DEV` o
    PUBLIC_ADMIN_DEMO=1); en producción no se incluye en el paquete. */
 
-import { horarioEvaluacionDe, type DiaHorario } from '../postulacion/horarios.ts';
+import type { DiaHorario } from '../postulacion/horarios.ts';
+import { hoyEnChile, opcionesHorarioEvaluacion } from '../postulacion/horario-evaluacion.ts';
 import { leerBanner, leerInscripciones } from './ajustes.ts';
 import { ErrorAdmin, MENSAJE_CONFLICTO } from './errores.ts';
 import { ocupacionPorJornada } from './jornadas.ts';
@@ -16,6 +17,7 @@ import {
   JORNADAS_INICIALES,
   evaluarPostulacion,
   type EquipoBase,
+  type ProgramaId,
   type Postulante,
   type Precios,
 } from '../postulacion/reglas.ts';
@@ -243,15 +245,26 @@ export function crearRepositorioDemo(datos: DatosBase, almacen: Storage | null):
       guardar();
       return structuredClone(nuevo);
     },
-    async enviarCorreoEvaluacion(postulacionId) {
+    async enviarCorreoEvaluacion(postulacionId, jornadaId) {
       await esperar();
       const post = estado.postulaciones.find((x) => x.id === postulacionId);
       if (!post) throw new ErrorAdmin('La postulación ya no existe.', 'no-encontrado');
       if (!post.equipo_asignado) throw new ErrorAdmin('Primero asigna un equipo en «Gestión del coach» y guarda los cambios.', 'otro');
       if (!estado.pagos.some((x) => x.postulacion_id === postulacionId && x.confirmado_en)) throw new ErrorAdmin('Confirma el pago antes de enviar el horario: la familia no debe recibirlo sin pagar.', 'otro');
-      const horario = horarioEvaluacionDe(datos.horarios ?? [], post.equipo_asignado);
-      if (!horario) throw new ErrorAdmin('Este equipo no tiene horario definido en el contenido oficial. Coordina el día y la hora con la familia por WhatsApp.', 'otro');
-      post.evaluacion_horario = horario;
+      const { origen, opciones } = opcionesHorarioEvaluacion({
+        equipo: post.equipo_asignado,
+        equipos: datos.equipos,
+        horarios: datos.horarios ?? [],
+        jornadas: estado.jornadas,
+        postulante: { edad: post.edad_2027, genero: post.sexo, experiencia: post.experiencia, ...(post.modalidad_deseada ? { modalidad: post.modalidad_deseada as ProgramaId } : {}), habilidades: post.habilidades, esAntiguo: post.es_antiguo },
+        hoy: hoyEnChile(),
+      });
+      if (opciones.length === 0) throw new ErrorAdmin('Este equipo no tiene horario definido en el contenido oficial. Coordina el día y la hora con la familia por WhatsApp.', 'otro');
+      const elegida = jornadaId ? opciones.find((o) => o.jornadaId === jornadaId) : opciones[0];
+      if (!elegida) throw new ErrorAdmin('Ese horario ya no está disponible para este atleta. Vuelve a elegirlo en la lista.', 'otro');
+      if (origen === 'jornadas') Object.assign(post, { jornada_tipo: 'jornadas', jornada_id: elegida.jornadaId, equipo_evaluacion: null });
+      else Object.assign(post, { jornada_tipo: 'horario-equipo', jornada_id: null, equipo_evaluacion: post.equipo_asignado });
+      post.evaluacion_horario = elegida.texto;
       post.evaluacion_enviada_en = new Date().toISOString();
       guardar();
       return { evaluacion_horario: post.evaluacion_horario, evaluacion_enviada_en: post.evaluacion_enviada_en };

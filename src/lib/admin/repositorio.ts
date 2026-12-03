@@ -29,8 +29,10 @@ export interface Repositorio {
   /** Borra la postulación y sus pagos. Solo la jefatura (lo exige RLS). */
   eliminarPostulacion(id: string): Promise<void>;
 
-  /** Envía a la familia el correo con el equipo asignado y el horario habitual de ese equipo; exige pago confirmado y equipo. Lanza `ErrorAdmin` con el motivo. */
-  enviarCorreoEvaluacion(postulacionId: string): Promise<{ evaluacion_horario: string; evaluacion_enviada_en: string }>;
+  /** Envía a la familia el correo con el equipo asignado, el horario de evaluación y el enlace de la ficha; exige pago confirmado y equipo.
+   *  `jornadaId` elige una de las jornadas ofrecidas para el grupo del atleta; sin él se usa la primera (o el horario habitual del equipo
+   *  cuando ya no quedan jornadas). Lanza `ErrorAdmin` con el motivo. */
+  enviarCorreoEvaluacion(postulacionId: string, jornadaId?: string | null): Promise<{ evaluacion_horario: string; evaluacion_enviada_en: string }>;
 
   /** Cuentas del CRM (solo la jefatura las ve completas). */
   listarAdministradores(): Promise<Administrador[]>;
