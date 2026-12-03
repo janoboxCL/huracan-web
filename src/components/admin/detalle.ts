@@ -495,6 +495,9 @@ class Detalle {
       if (equipo !== this.p.equipo_asignado) cambios.equipo_asignado = equipo;
       const siguiente = estadoTrasConfirmarPago(this.p.estado);
       if (siguiente) cambios.estado = siguiente;
+      const { notas, promo } = this.valoresForm();
+      if (promo !== this.p.promocion_validada) cambios.promocion_validada = promo;
+      if (notas !== (this.p.notas_coach || null)) cambios.notas_coach = notas;
       if (Object.keys(cambios).length > 0) {
         this.p = await this.ctx.repo.actualizarPostulacion(this.p.id, cambios, this.p.actualizado_en);
         hecho.push('equipo asignado');
@@ -637,6 +640,8 @@ class Detalle {
     consulta('#g-estado-ayuda').textContent =
       p.estado === 'cancelada'
         ? 'Una postulación cancelada solo se puede reactivar como preinscrita. Revisa que la jornada tenga cupo.'
+        : p.estado === 'preinscrita' || p.estado === 'pago_informado'
+          ? 'Pago informado: la familia avisó que pagó, sin verificar. Pago confirmado: tú verificaste el pago; al elegirlo y guardar, el sistema registra el pago, asigna el equipo y envía el correo con el horario y la ficha.'
         : p.jornada_id
           ? 'Cancelar libera el cupo de la jornada de evaluación.'
           : 'Solo se muestran los estados a los que se puede pasar desde el actual.';
@@ -712,6 +717,17 @@ class Detalle {
       } catch {
         /* sin el dato no se avisa; no bloquea el guardado */
       }
+    }
+
+    /* Pasar a «Pago confirmado» sin pago confirmado es el flujo completo: registra y confirma el pago,
+       asigna el equipo y envía el correo. No se piden esos pasos por separado. */
+    if (estado === 'pago_confirmado' && this.p.estado !== 'pago_confirmado' && !this.pagos.some((x) => x.confirmado_en)) {
+      const selector = consulta<HTMLSelectElement>('#c-equipo');
+      if (equipo && [...selector.options].some((o) => o.value === equipo)) {
+        selector.value = equipo;
+        this.pintarEvaluacion();
+      }
+      return this.enviarEvaluacion();
     }
 
     const plan = planearGestion({ estadoActual: this.p.estado, estadoNuevo: estado, equipoAsignado: equipo, jornada });
