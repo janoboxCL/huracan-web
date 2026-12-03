@@ -4,7 +4,7 @@
    canal 'whatsapp' → devuelve el enlace y el mensaje para abrir WhatsApp desde el CRM.
    canal 'enlace'   → devuelve solo el enlace (para copiarlo).
    Cualquier cuenta administradora puede usarla. El envío queda registrado en `fichas`. */
-import contenido from '../../../docs/contenido/huracan-2027.json' with { type: 'json' };
+import contenido from '../../../docs/contenido/huracan-2027.json';
 import { cabecerasServicio, error, quienLlama, rolDe } from '../../../src/lib/servidor/admin.ts';
 import { enviarCorreoFicha } from '../../../src/lib/servidor/correo.ts';
 import type { ContextoFuncion } from '../../../src/lib/servidor/entorno.ts';

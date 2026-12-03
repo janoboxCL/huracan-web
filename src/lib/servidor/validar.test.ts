@@ -151,3 +151,27 @@ test('correo: ofrece el correo de pagos como alternativa solo cuando se entrega 
   assert.ok(con.texto.includes('También puedes enviarlo al correo pagos@example.com'));
   assert.ok(con.html.includes('pagos@example.com'));
 });
+
+test('la API rechaza menores de 4 años durante 2027 antes de guardar y acepta el límite', () => {
+  for (const fechaNacimiento of ['2026-01-01', '2025-01-01', '2024-01-01', '2024-12-31']) {
+    const r = validarPostulacion({ ...base, fechaNacimiento });
+    assert.ok(!r.ok && r.campos.includes('fechaNacimiento'));
+  }
+  for (const fechaNacimiento of ['2023-12-31', '2023-01-01', '1985-01-01']) {
+    assert.ok(validarPostulacion({ ...base, fechaNacimiento }).ok);
+  }
+});
+
+
+test('correo administrativo actualizado conserva código, reemplaza el anterior y no vuelve a cobrar', () => {
+  const evaluacion = evaluarPostulacion(contenido.equipos, preciosDesdeContenido(contenido), { edad: 10, genero: 'dama', experiencia: 'ninguna' });
+  const c = construirCorreo({ codigo: 'HUR-ABC234', atleta: 'Atleta Prueba', para: 'familia@example.com', evaluacion, whatsappHeadCoach: '+56900000000', whatsappTexto: '+56 9 0000 0000', actualizada: true, sinInstruccionesPago: true, evaluacionPendiente: true }, 'Banco Prueba');
+  assert.match(c.asunto, /Preinscripción actualizada HUR-ABC234/);
+  for (const cuerpo of [c.texto, c.html]) {
+    assert.match(cuerpo, /reemplaza al anterior/);
+    assert.match(cuerpo, /HUR-ABC234/);
+    assert.match(cuerpo, /evaluación está por confirmar/);
+    assert.match(cuerpo, /No realices un nuevo pago/);
+    assert.doesNotMatch(cuerpo, /Banco Prueba|Total a transferir|Después de pagar/);
+  }
+});

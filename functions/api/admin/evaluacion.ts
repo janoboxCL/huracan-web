@@ -4,7 +4,7 @@
    Lo usa el CRM cuando el head coach ya confirmó el pago y asignó el equipo. Cualquier cuenta
    administradora puede llamarla. Se exige equipo asignado y al menos un pago confirmado: así la
    familia no recibe día y hora antes de pagar. El envío queda registrado en la postulación. */
-import contenido from '../../../docs/contenido/huracan-2027.json' with { type: 'json' };
+import contenido from '../../../docs/contenido/huracan-2027.json';
 import { cabecerasServicio, error, quienLlama, rolDe } from '../../../src/lib/servidor/admin.ts';
 import { horarioEvaluacionDe, type DiaHorario } from '../../../src/lib/postulacion/horarios.ts';
 import { enviarCorreoEvaluacion } from '../../../src/lib/servidor/correo.ts';
