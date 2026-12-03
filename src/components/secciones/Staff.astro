@@ -3,9 +3,6 @@
    Datos solo del JSON: `staff.direccion`, `staff.coaches`, `staff.asistentes`.
    Las fotos del staff siguen pendientes; las tarjetas conservan sus medallones.
    La cabecera incorpora un recorte decorativo de una deportista del club.
-   Pendiente interno (no se publica): `staff._notaCoaches` advierte que en el PDF las
-   columnas de detalle de los coaches no están alineadas con certeza a cada nombre;
-   se publican tal como el JSON las asigna y debe confirmarse con el club.
    Reveal: `.soplo` en el contenedor; el skew vive en el hijo. */
 import { Image } from 'astro:assets';
 import fotoStaff from '../../assets/img/cut-staff.png';
@@ -79,6 +76,7 @@ const iniciales = (nombre: string) =>
             <li class="coach-ancla soplo">
               <article class="coach">
                 <h4 class="disp coach__nombre">{c.nombre}</h4>
+                {c.rol && <p class="coach__rol">{c.rol}</p>}
                 <p class="coach__detalle">{c.detalle}</p>
               </article>
             </li>
@@ -90,7 +88,14 @@ const iniciales = (nombre: string) =>
     <div class="asistentes soplo">
       <h3 class="disp coaches__titulo">Asistentes</h3>
       <ul role="list" class="asistentes__lista">
-        {asistentes.map((a) => <li>{a}</li>)}
+        {
+          asistentes.map((a) => (
+            <li>
+              <span class="asistente__nombre">{a.nombre}</span>
+              <span class="asistente__detalle">{a.detalle}</span>
+            </li>
+          ))
+        }
       </ul>
     </div>
   </div>
@@ -313,7 +318,7 @@ const iniciales = (nombre: string) =>
     line-height: 1.45;
   }
 
-  /* Asistentes: solo nombres */
+  /* Asistentes: nombre y formación o profesión */
   .asistentes {
     display: flex;
     flex-direction: column;
@@ -328,10 +333,30 @@ const iniciales = (nombre: string) =>
   }
 
   .asistentes__lista li {
-    padding: 0.375rem 0.875rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    flex: 1 1 15rem;
+    max-width: 22rem;
+    padding: 0.5rem 0.875rem;
     border: 2px solid var(--negro);
     background: var(--blanco);
     font-size: var(--t-sm);
+  }
+
+  .asistente__nombre {
     font-weight: 700;
+  }
+
+  .asistente__detalle {
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .coach__rol {
+    font-weight: 800;
+    font-size: var(--t-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
 </style>

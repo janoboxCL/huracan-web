@@ -167,3 +167,16 @@ Es una variable pública que Vite fija **en el build**: se define como variable 
 **Monto por equipo.** Si los equipos sugeridos tienen totales distintos (p. ej. Baby Storm y Pink Ladies), se muestra un monto por equipo, no uno solo; si todos coinciden, el desglose único. La mensualidad se rotula «Open» en los equipos Open de Novice y Prep, y con el nombre del programa en los demás.
 
 **Pendiente.** Subir la foto del comprobante (hoy solo WhatsApp) y el cambio de jornada con cupo tras confirmar.
+
+## Informativo del 3 dic 2026 (19:35)
+
+El club entregó una versión nueva del PDF que reemplaza a la del 26 nov (41 páginas; el sitio publica una copia comprimida de 12,6 MB). Cambios respecto de la anterior, todos aplicados:
+
+- **Staff (págs. 3 a 5):** entra Jonas Ramírez (coach de gimnasia, Team Chile); sale Ignacia Parra; cada coach y asistente trae ahora su formación o profesión (el sitio las muestra).
+- **Planificación (pág. 21):** junio sin «vacaciones por confirmar»; julio con semana de prácticas extras del 5 al 10 y vacaciones de invierno del 12 al 17.
+- **Horarios (pág. 23):** Runway Diva entra el lunes (20:00 a 22:00) y el sábado (12:00 a 14:00); Five Elite suma el viernes 20:00 a 22:00; Velocity Lightning suma el sábado 16:00 a 18:00.
+- **Promoción Hermanos (pág. 28):** mensualidad 1 atleta $45.000; 1 atleta + 1 hermano $67.500; 1 atleta + 2 hermanos $90.000 (el descuento sigue siendo del 50 % en uno de los hermanos).
+- **Open Coed 4 (pág. 30):** nueva vía de calificación con dupla coed (walk in o toss solo a prep o extensión en un pie).
+- Sin cambios respecto del 26 nov: páginas de información general, proceso de postulación, programas, equipos (Recreativo, Novice, Prep, International) y promoción Junior/Senior 2.2.
+
+**Conflicto que sigue abierto:** el PDF dice que Runway Diva, Super Models y Titanium Black son de 15 a 19 años; el sitio usa 12 a 19 por respuesta directa del club (commit 2708c21).

@@ -43,14 +43,20 @@ export interface Directivo {
 
 export interface Coach {
   nombre: string;
+  /** Cargo que el informativo destaca (por ejemplo, «Coach de gimnasia»). */
+  rol?: string;
+  detalle: string;
+}
+
+export interface Asistente {
+  nombre: string;
   detalle: string;
 }
 
 export interface Staff {
   direccion: Directivo[];
   coaches: Coach[];
-  _notaCoaches: string;
-  asistentes: string[];
+  asistentes: Asistente[];
 }
 
 export interface PasoSistema {

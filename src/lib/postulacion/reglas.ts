@@ -112,7 +112,7 @@ export const HABILIDADES: readonly Habilidad[] = [
   { id: 'g4-tic-toc-ascendente', tipo: 'grupo', nivel: 4, texto: 'Tic toc ascendente desde nivel prep hacia extensión a hell stretch' },
   { id: 'g4-tic-toc-descendente', tipo: 'grupo', nivel: 4, texto: 'Tic toc descendente desde extensión a nivel prep, de hell stretch a hell stretch' },
 
-  { id: 'd-walk-in-toss-prep', tipo: 'dupla', nivel: 0, texto: 'Walk in o toss prep / extensión a un pie' },
+  { id: 'd-walk-in-toss-prep', tipo: 'dupla', nivel: 0, texto: 'Walk in o toss solo a prep o extensión en un pie' },
   { id: 'd-walk-in-toss-extension', tipo: 'dupla', nivel: 0, texto: 'Walk in o toss a extensión a un pie' },
 ];
 

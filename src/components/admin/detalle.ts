@@ -19,10 +19,12 @@ import {
   telefonoLegible,
   textoJornada,
 } from '../../lib/admin/formato.ts';
-import { CAMPOS, SECCIONES, campoVisible, esMenorDeEdad, sinCamposOcultos, textoRespuesta, type Datos } from '../../lib/ficha/esquema.ts';
+import type { Datos } from '../../lib/ficha/esquema.ts';
+import { respuestasPorSeccion } from '../../lib/ficha/vista.ts';
 import { hoyEnChile, opcionesHorarioEvaluacion } from '../../lib/postulacion/horario-evaluacion.ts';
 import type { Postulante } from '../../lib/postulacion/reglas.ts';
 import type { CambiosPostulacion, Estado, Ficha, JornadaAdmin, Pago, Postulacion } from '../../lib/admin/tipos.ts';
+import { abrirFichaPdf } from './ficha-pdf-accion.ts';
 import { activarPistas, avisar, CLAVE_FILTROS, consulta, enfocarAviso, insignia, ocupar } from './ui.ts';
 
 interface FilaDesglose {
@@ -139,6 +141,10 @@ class Detalle {
           <a class="adm-btn adm-btn--chico" href="#d-evaluacion">Ir a evaluación</a>
           <a class="adm-btn adm-btn--chico" href="#d-ficha">Ir a ficha</a>
         </nav>
+        <div class="adm-ficha-cabecera__acciones">
+          <button type="button" class="adm-btn" data-ficha-pdf>Ver ficha en PDF</button>
+        </div>
+        <div class="adm-aviso" data-aviso-pdf role="status" aria-live="polite" hidden></div>
       </header>
 
       <div class="adm-ficha">
@@ -306,16 +312,9 @@ class Detalle {
   }
 
   private htmlRespuestas(ficha: Ficha): string {
-    const datos = ficha.datos as Datos;
-    const ctx = { esMenor: esMenorDeEdad(String(datos['fecha_nacimiento'] ?? this.p.fecha_nacimiento), new Date()) };
-    const limpios = sinCamposOcultos(datos, ctx);
-    const secciones = SECCIONES.map((s) => {
-      const filas = CAMPOS.filter((c) => c.seccion === s.id && campoVisible(c, limpios, ctx))
-        .map((c) => ({ c, texto: textoRespuesta(c, limpios) }))
-        .filter((f) => f.texto !== '' && !(f.c.tipo === 'check' && f.texto === 'No' && f.c.id !== 'acepta_imagen'));
-      if (filas.length === 0) return '';
-      return `<h3 class="adm-h3">${esc(s.titulo)}</h3><dl class="adm-datos">${filas.map((f) => dato(esc(f.c.etiqueta), esc(f.texto))).join('')}</dl>`;
-    }).join('');
+    const secciones = respuestasPorSeccion(ficha.datos as Datos, this.p.fecha_nacimiento)
+      .map((s) => `<h3 class="adm-h3">${esc(s.titulo)}</h3><dl class="adm-datos">${s.filas.map((f) => dato(esc(f.etiqueta), esc(f.texto))).join('')}</dl>`)
+      .join('');
     return `<details class="adm-detalles"><summary>Ver las respuestas de la familia${ficha.completada_en ? '' : ' (borrador)'}</summary>${secciones}</details>`;
   }
 
@@ -900,6 +899,9 @@ class Detalle {
     consulta<HTMLFormElement>('[data-pago-nuevo]').addEventListener('submit', (e) => {
       e.preventDefault();
       void this.registrarPago();
+    });
+    consulta<HTMLButtonElement>('[data-ficha-pdf]').addEventListener('click', (e) => {
+      void abrirFichaPdf(this.ctx.repo, this.p, e.currentTarget as HTMLButtonElement, consulta('[data-aviso-pdf]'));
     });
     consulta('[data-ficha]').addEventListener('click', (e) => {
       const boton = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-ficha-canal]');

@@ -782,6 +782,10 @@ a.adm-codigo {
 
 /* ── Ficha de una postulación ───────────────────────────────── */
 
+.adm-ficha-cabecera__acciones {
+  margin-left: auto;
+}
+
 .adm-ficha-cabecera {
   display: flex;
   flex-wrap: wrap;

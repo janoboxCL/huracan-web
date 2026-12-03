@@ -11,7 +11,7 @@ Consolidado al cierre de la etapa 1 (detalle por bloque más abajo):
 - **Enlace publicable del reglamento y los protocolos** (el JSON solo remite al informativo, desde la pág. 33): el botón «Reglamento 2027» del Cierre y el enlace del footer están inactivos con `[enlace por confirmar]`.
 - **URLs de Facebook y TikTok** (el JSON trae solo los nombres; hoy van como texto sin enlace).
 - **Mes del viaje a Orlando y de la evaluación final** (febrero) y **fecha del showcase** (el PDF dice «sábado 9», pero el 9-9-2027 es jueves): `[por confirmar]` visible en el calendario.
-- **Detalle de cada coach** (las columnas del PDF no se alinean con certeza; `_notaCoaches`, no publicada) y el de Christopher González (`[Detalle por confirmar]`).
+- ~~Detalle de cada coach~~ (resuelto con el informativo del 3 dic 2026: staff completo con formación y profesión).
 - **Fotos del staff** y **fotos originales en alta resolución** (las del PDF rondan 1.100 px).
 - **Logo en vector** (el PNG mide 247 px; el favicon es un recorte del emblema a 192 px).
 - **Montos de ropa de abrigo y del pack de competencias internacionales** (`[por confirmar]`).

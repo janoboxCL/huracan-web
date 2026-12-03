@@ -51,13 +51,25 @@
       { "nombre": "Mónica Cofré", "rol": "Directiva · Administración", "detalle": ["Parte de la directiva del club deportivo desde 2010", "Administra el gimnasio desde 2014", "Contadora"] }
     ],
     "coaches": [
-      { "nombre": "Michelle Moris", "detalle": "Preparador físico · Cheerleader desde 2006 · Staff Huracán desde 2023" },
-      { "nombre": "Esteban Villablanca", "detalle": "Curso de preparador físico · Cheerleader desde 2010 · Staff Huracán 2019, 2025 y 2026" },
-      { "nombre": "Laura Rocha", "detalle": "Estudiante de Pedagogía General Básica · Cheerleader desde 2022" },
-      { "nombre": "Christopher González", "detalle": "[Detalle por confirmar]" }
+      { "nombre": "Jonas Ramírez", "rol": "Coach de gimnasia", "detalle": "Atleta de alto rendimiento en Team Chile desde 2019 · Especialista en formación y alta competencia a nivel mundial" },
+      { "nombre": "Michelle Moris", "detalle": "Preparador físico · Cheerleader desde 2006 · Staff Huracán All Stars desde 2023" },
+      { "nombre": "Esteban Villablanca", "detalle": "Curso de preparador físico · Cheerleader desde 2010 · Staff Huracán All Stars 2019, 2025 y 2026" },
+      { "nombre": "Laura Rocha", "detalle": "Estudiante de Pedagogía General Básica · Cheerleader desde 2022 · Staff desde 2025" },
+      { "nombre": "Christopher González", "detalle": "Licenciado en Danza · Entrenador deportivo · Estudiante de Psicología · Cheerleader desde 2006" }
     ],
-    "_notaCoaches": "En el PDF las columnas de detalle no están alineadas con certeza a cada nombre; confirmar con el club.",
-    "asistentes": ["Marcela Urbina", "Ignacia Parra", "Tania Soto", "Josefa Molina", "Daniela Jorquera", "Débora Zúñiga", "Lorien Espinoza", "Valentina Gangas", "Javiera Gómez", "Constanza Cáceres", "María Ignacia Zárate", "Samantha Urdaneta"]
+    "asistentes": [
+      { "nombre": "Marcela Urbina", "detalle": "Estudiante de Ingeniería en Ciberseguridad · Cheerleader desde 2012 · Staff desde 2025" },
+      { "nombre": "Daniela Jorquera", "detalle": "Profesora General Básica · Cheerleader desde 2012" },
+      { "nombre": "Tania Soto", "detalle": "Profesora de Educación Física, deporte y recreación · Cheerleader desde 2013" },
+      { "nombre": "Débora Zúñiga", "detalle": "Preparadora física · Profesora de Educación Física · Cheerleader desde 2023" },
+      { "nombre": "Lorien Espinoza", "detalle": "Estudiante de Pedagogía en Castellano · Cheerleader desde 2016" },
+      { "nombre": "Josefa Molina", "detalle": "Cosmetóloga y estudiante de estética profesional · Cheerleader desde 2010" },
+      { "nombre": "Javiera Gómez", "detalle": "Periodista y técnico jurídico · Cheerleader desde 2022" },
+      { "nombre": "Valentina Gangas", "detalle": "Administrador gastronómico · Maestra pastelera de alta gama · Profesora de pastelería · Cheerleader desde 2010" },
+      { "nombre": "Constanza Cáceres", "detalle": "Técnico en química industrial · Estudiante de Ingeniería Civil Industrial · Cheerleader desde 2016" },
+      { "nombre": "María Ignacia Zárate", "detalle": "Asistente de fotografía · Estudiante de Técnico en Deporte · Cheerleader desde 2014" },
+      { "nombre": "Samantha Urdaneta", "detalle": "Técnico en química industrial · Estudiante de Ingeniería Civil Industrial · Cheerleader desde 2016" }
+    ]
   },
   "sistema": {
     "resumen": "Tres meses de nivelación técnica para todos los atletas que postulen al club, nuevos o antiguos, con o sin experiencia. Primero hay una evaluación inicial y luego se designa a cada atleta a sus equipos para postular. Por lo general se postula a la gran mayoría en 2 equipos y/o niveles, entrenando más veces a la semana gratis, sin costo adicional, para aprovechar mejor el tiempo y acelerar el aprendizaje y la nivelación. Cada dos semanas se evalúa el avance y cada mes se publican nóminas tentativas por equipo. Al terminar la nivelación se publican nóminas oficiales con deportistas titulares y reservas por equipo y nivel.",
@@ -118,7 +130,7 @@
     { "dia": "Lunes", "bloques": [
       { "inicio": "16:45", "fin": "18:00", "texto": "Clase extra flyer · gimnasia", "tipo": "extra" },
       { "inicio": "18:00", "fin": "20:00", "texto": "Super Mafia · Power Electric · Blackout", "tipo": "equipo" },
-      { "inicio": "20:00", "fin": "22:00", "texto": "Super Models · Lady Jags", "tipo": "equipo" } ] },
+      { "inicio": "20:00", "fin": "22:00", "texto": "Super Models · Runway Diva · Lady Jags", "tipo": "equipo" } ] },
     { "dia": "Martes", "bloques": [
       { "inicio": "15:00", "fin": "16:30", "texto": "Clase de gimnasia nivel 1 · iniciación", "tipo": "gimnasia" },
       { "inicio": "16:30", "fin": "18:00", "texto": "Clase de gimnasia nivel 1 · básico, intermedio y avanzado (diciembre a marzo)", "tipo": "gimnasia" } ] },
@@ -133,14 +145,14 @@
       { "inicio": "16:45", "fin": "18:00", "texto": "Clase extra flyer · gimnasia", "tipo": "extra" },
       { "inicio": "18:00", "fin": "19:00", "texto": "Pink Ladies · Baby Storm", "tipo": "equipo" },
       { "inicio": "18:00", "fin": "20:00", "texto": "Rockstar", "tipo": "equipo" },
-      { "inicio": "20:00", "fin": "22:00", "texto": "Velocity Lightning · Ice Bullets", "tipo": "equipo" } ] },
+      { "inicio": "20:00", "fin": "22:00", "texto": "Velocity Lightning · Ice Bullets · Five Elite", "tipo": "equipo" } ] },
     { "dia": "Sábado", "bloques": [
       { "inicio": "08:00", "fin": "10:00", "texto": "Super Mafia · Power Electric · Blackout", "tipo": "equipo" },
       { "inicio": "10:00", "fin": "12:00", "texto": "Xtreme Force · Xplotion · Titanium Black", "tipo": "equipo" },
-      { "inicio": "12:00", "fin": "14:00", "texto": "Super Models · Rockstar", "tipo": "equipo" },
+      { "inicio": "12:00", "fin": "14:00", "texto": "Super Models · Runway Diva · Rockstar", "tipo": "equipo" },
       { "inicio": "14:00", "fin": "15:00", "texto": "Pink Ladies", "tipo": "equipo" },
       { "inicio": "14:00", "fin": "16:00", "texto": "Lady Jags", "tipo": "equipo" },
-      { "inicio": "16:00", "fin": "18:00", "texto": "Five Elite", "tipo": "equipo" } ] }
+      { "inicio": "16:00", "fin": "18:00", "texto": "Five Elite · Velocity Lightning", "tipo": "equipo" } ] }
   ],
   "_notaHorarios": "Horarios tentativos. Las clases de gimnasia por nivel son de diciembre a marzo. Feriados e interferiados de semana se entrena normal.",
   "checklistEntrenamiento": {
@@ -187,7 +199,7 @@
     "requisitos": ["Damas: pony (extensión de cabello grande, escarmenada y lisa) para junio.", "Todos: zapatillas negras de cheerleader y calcetas 3/4 negras."]
   },
   "promociones": [
-    { "nombre": "Hermanos", "descuento": "50%", "texto": "Descuento en la mensualidad de uno de los hermanos." },
+    { "nombre": "Hermanos", "descuento": "50%", "texto": "Descuento de 50 % en la mensualidad de uno de los hermanos. Valores de mensualidad: 1 atleta, $45.000; 1 atleta + 1 hermano, $67.500; 1 atleta + 2 hermanos, $90.000." },
     { "nombre": "Otra región", "descuento": "50%", "texto": "Descuento en la mensualidad." },
     { "nombre": "Varones externos", "descuento": "50%", "texto": "Descuento en la mensualidad, válido para Junior y Senior." },
     { "nombre": "Familiar", "descuento": "Mensualidad especial", "texto": "Open y Open coed (Novice): mensualidad $30.000. Mini, Youth, Junior y Senior (Novice y Prep): mensualidad $40.000." },
@@ -195,7 +207,7 @@
     { "nombre": "Senior coed prep 2.2", "descuento": "$25.000", "texto": "Mensualidad $25.000 todo el año para damas y varones de 12 a 19 años que manejen habilidades de gimnasia avanzada o élite nivel 2." },
     { "nombre": "Open prep 3.2", "descuento": "$25.000", "texto": "Mensualidad $25.000 todo el año para damas desde los 15 años y sin límite de edad que manejen habilidades de gimnasia avanzada o élite nivel 2, o que postulen con su grupo de elevación y manejen 3 habilidades élite." },
     { "nombre": "International Open Coed 3", "descuento": "$25.000", "texto": "Mensualidad $25.000 todo el año para damas y varones desde los 15 años y sin límite de edad que manejen habilidades de gimnasia avanzada o élite nivel 3, o que postulen con su grupo de elevación y manejen 3 habilidades élite." },
-    { "nombre": "International Open Coed 4", "descuento": "Gratis", "texto": "Mensualidad gratis todo el año para damas y varones desde los 15 años y sin límite de edad que manejen habilidades de gimnasia avanzada o élite nivel 4, o que postulen con su grupo de elevación y manejen 4 habilidades élite." }
+    { "nombre": "International Open Coed 4", "descuento": "Gratis", "texto": "Mensualidad gratis todo el año para damas y varones desde los 15 años y sin límite de edad que manejen habilidades de gimnasia avanzada o élite nivel 4, o que postulen con su grupo de elevación y manejen 4 habilidades élite, o que manejen dupla coed (walk in o toss solo a prep o extensión en un pie)." }
   ],
   "_notaPromociones": "La lista de habilidades exigidas para cada beca está en informativo-2027.txt (páginas 30–31).",
   "calendario": [
@@ -206,8 +218,8 @@
     { "mes": "Marzo 2027", "corto": "Mar", "evento": false, "hitos": ["Prácticas de nivelación, evaluación y tercera etapa de postulaciones 2027 y nómina tentativa", "Prácticas de la delegación en viaje, marzo Disney 2027", "Vacaciones de Semana Santa: 26 al 28"] },
     { "mes": "Abril 2027", "corto": "Abr", "evento": false, "hitos": ["Prácticas de equipos oficiales", "Montaje de elevaciones y pirámides"] },
     { "mes": "Mayo 2027", "corto": "May", "evento": false, "hitos": ["Montaje de coreografía de piso por equipo", "Sábado 1: Día del Trabajador, sin clases", "Viernes 21 y sábado 22: clases normales"] },
-    { "mes": "Junio 2027", "corto": "Jun", "evento": false, "hitos": ["Montaje de la coreografía de competencia", "Vacaciones de invierno (fecha por confirmar)", "Lunes 21 y 28: clases normales"] },
-    { "mes": "Julio 2027", "corto": "Jul", "evento": true, "hitos": ["Prácticas por secciones de coreografía", "Kick off / Show off internos: sábado 10 y 24, 16:00–18:00", "Viernes 16 y sábado 17: clases normales"] },
+    { "mes": "Junio 2027", "corto": "Jun", "evento": false, "hitos": ["Montaje de la coreografía de competencia", "Lunes 21 y 28: clases normales"] },
+    { "mes": "Julio 2027", "corto": "Jul", "evento": true, "hitos": ["Semana de prácticas extras: 5 al 10 de julio", "Vacaciones de invierno: 12 al 17 de julio", "Prácticas por secciones de coreografía", "Kick off / Show off internos: sábado 10 y 24, 16:00–18:00", "Viernes 16 y sábado 17: clases normales"] },
     { "mes": "Agosto 2027", "corto": "Ago", "evento": true, "hitos": ["Prácticas y full outs", "Kick off / Show off internos: sábado 14 y 28, 16:00–18:00"] },
     { "mes": "Septiembre 2027", "corto": "Sep", "evento": true, "hitos": ["Prácticas normales", "Showcase con público: viernes 10, 20:00–22:00", "Vacaciones de Fiestas Patrias: 13 al 19"] },
     { "mes": "Octubre 2027", "corto": "Oct", "evento": true, "hitos": ["Inicio de la temporada de competencias del circuito nacional e internacional"] },

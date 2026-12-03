@@ -4,6 +4,7 @@ import { filtrarPostulaciones, filtrosAParametros, filtrosDesdeParametros, hayFi
 import { esc, ETIQUETA_PROGRAMA, fechaDiaMes, nombreAtleta, textoJornada } from '../../lib/admin/formato.ts';
 import { compararJornadas } from '../../lib/admin/jornadas.ts';
 import type { JornadaAdmin, Postulacion } from '../../lib/admin/tipos.ts';
+import { abrirFichaPdf } from './ficha-pdf-accion.ts';
 import { activarPistas, CLAVE_FILTROS, consulta, insignia, opciones } from './ui.ts';
 
 async function iniciar(): Promise<void> {
@@ -82,7 +83,7 @@ async function iniciar(): Promise<void> {
         return;
       }
       cont.innerHTML = `<div class="adm-tabla-contenedor" tabindex="0" role="region" aria-label="Lista de postulaciones"><table class="adm-tabla">
-        <thead><tr><th scope="col">Código</th><th scope="col">Atleta</th><th scope="col" class="adm-col-media">Programa</th><th scope="col" class="adm-col-media">Jornada</th><th scope="col">Estado</th><th scope="col" class="adm-col-media">Fecha</th></tr></thead>
+        <thead><tr><th scope="col">Código</th><th scope="col">Atleta</th><th scope="col" class="adm-col-media">Programa</th><th scope="col" class="adm-col-media">Jornada</th><th scope="col">Estado</th><th scope="col" class="adm-col-media">Fecha</th><th scope="col"><span class="solo-lectores">Ficha en PDF</span></th></tr></thead>
         <tbody>${lista
           .map(
             (p) => `<tr>
@@ -92,6 +93,7 @@ async function iniciar(): Promise<void> {
           <td class="adm-col-media">${esc(textoJornadaDe(p))}</td>
           <td>${insignia(p.estado)}</td>
           <td class="adm-col-media">${esc(fechaDiaMes(p.creado_en))}</td>
+          <td><button type="button" class="adm-btn adm-btn--chico" data-ver-ficha="${esc(p.id)}" aria-label="Ver ficha en PDF de ${esc(nombreAtleta(p))}">Ver ficha</button></td>
         </tr>`,
           )
           .join('')}</tbody></table></div>`;
@@ -106,6 +108,12 @@ async function iniciar(): Promise<void> {
 
     await cargar();
     mostrarContenido();
+
+    consulta('[data-lista]').addEventListener('click', (e) => {
+      const boton = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-ver-ficha]');
+      const p = boton ? postulaciones.find((x) => x.id === boton.dataset['verFicha']) : undefined;
+      if (boton && p) void abrirFichaPdf(ctx.repo, p, boton, consulta('[data-aviso-lista]'));
+    });
 
     form.addEventListener('input', pintar);
     form.addEventListener('change', pintar);
