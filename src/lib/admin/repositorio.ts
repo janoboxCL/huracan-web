@@ -1,7 +1,7 @@
 /* Capa de acceso a datos del CRM. Las páginas solo conocen esta interfaz: hay una
    implementación real (Supabase, `supabase.ts`) y una de demostración en memoria (`demo.ts`). */
 
-import type { Administrador, Ajustes, CambiosPostulacion, DatosNuevoUsuario, JornadaAdmin, Pago, Postulacion, Usuario, CanalFicha, Ficha } from './tipos.ts';
+import type { Administrador, Ajustes, CambiosPostulacion, DatosNuevoUsuario, JornadaAdmin, Pago, Postulacion, Usuario, CanalFicha, Ficha, FichaResumen } from './tipos.ts';
 
 export type ResultadoLogin = { ok: true } | { ok: false; motivo: 'credenciales' | 'red' | 'otro' };
 
@@ -25,6 +25,11 @@ export interface Repositorio {
   obtenerPostulacion(codigo: string): Promise<Postulacion | null>;
   /** `version` es el `actualizado_en` que vio quien edita: si cambió, lanza `ErrorAdmin` de tipo `conflicto` sin pisar. */
   actualizarPostulacion(id: string, cambios: CambiosPostulacion, version?: string): Promise<Postulacion>;
+
+  /** Aplica los mismos cambios a varias postulaciones (acciones masivas de la bandeja). Devuelve las filas actualizadas. */
+  actualizarVarias(ids: readonly string[], cambios: CambiosPostulacion): Promise<Postulacion[]>;
+  /** Estado de la ficha de todas las postulaciones que tienen una (sin las respuestas). */
+  listarFichasResumen(): Promise<FichaResumen[]>;
 
   /** Borra la postulación y sus pagos. Solo la jefatura (lo exige RLS). */
   eliminarPostulacion(id: string): Promise<void>;

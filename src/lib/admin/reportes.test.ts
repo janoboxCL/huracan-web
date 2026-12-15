@@ -10,7 +10,7 @@ const base = {
   tipo_postulacion: 'individual', promociones_declaradas: [], contacto_nombre: 'Apoderada', contacto_parentesco: 'madre',
   contacto_telefono: '+56911111111', contacto_correo: 'a@b.cl', programa_sugerido: 'novice', equipos_sugeridos: ['Huracán Blackout'],
   jornada_id: null, jornada_tipo: 'horario-equipo', equipo_evaluacion: 'Huracán Blackout', evaluacion_horario: null, evaluacion_enviada_en: null, monto_estimado: 80000, desglose: [],
-  equipo_asignado: null, promocion_validada: null, notas_coach: null, creado_en: '2026-11-26T12:00:00Z', actualizado_en: '2026-11-26T12:00:00Z',
+  equipo_asignado: null, promocion_validada: null, notas_coach: null, primer_entrenamiento: null, creado_en: '2026-11-26T12:00:00Z', actualizado_en: '2026-11-26T12:00:00Z',
 } as const;
 
 const post = (extra: Partial<Postulacion>): Postulacion => ({ ...base, id: 'x', codigo: 'HUR-AAAAAA', estado: 'preinscrita', atleta_nombre: 'Ana', atleta_apellido: 'Pérez', ...extra }) as Postulacion;

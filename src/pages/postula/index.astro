@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { contenido } from '../../data/contenido';
 import { JORNADAS_INICIALES, preciosDesdeContenido } from '../../lib/postulacion/reglas';
 import { franjasPorEquipo } from '../../lib/postulacion/horarios';
-import { PROMOCIONES_DECLARABLES } from '../../lib/postulacion/formulario';
+import { nombreHeadCoach, PROMOCIONES_DECLARABLES } from '../../lib/postulacion/formulario';
 import Base from '../../layouts/Base.astro';
 import Header from '../../components/secciones/Header.astro';
 import Footer from '../../components/secciones/Footer.astro';
@@ -53,6 +53,7 @@ const datosIsla = {
   jornadas: JORNADAS_INICIALES,
   franjas: franjasPorEquipo(contenido.horarios, contenido.equipos.map((e) => e.nombre)),
   telefono: contenido.contacto.whatsappHeadCoach.replace(/\D/g, ''),
+  headCoach: nombreHeadCoach(contenido.staff.direccion),
   programas: Object.fromEntries(contenido.programas.map((p) => [p.id, p.nombre])),
 };
 ---

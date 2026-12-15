@@ -170,8 +170,23 @@ test('correo administrativo actualizado conserva código, reemplaza el anterior 
   for (const cuerpo of [c.texto, c.html]) {
     assert.match(cuerpo, /reemplaza al anterior/);
     assert.match(cuerpo, /HUR-ABC234/);
-    assert.match(cuerpo, /evaluación está por confirmar/);
+    assert.match(cuerpo, /coordinará contigo el día de tu primer entrenamiento/);
     assert.match(cuerpo, /No realices un nuevo pago/);
     assert.doesNotMatch(cuerpo, /Banco Prueba|Total a transferir|Después de pagar/);
   }
+});
+
+test('correo de confirmación: próximo paso con el botón de WhatsApp al head coach y sus datos prellenados', () => {
+  const evaluacion = evaluarPostulacion(contenido.equipos, preciosDesdeContenido(contenido), { edad: 10, genero: 'dama', experiencia: 'ninguna' });
+  const mensaje = 'Hola Franco, quiero inscribir a Atleta Prueba en Huracán All Stars 2027.\nCódigo: HUR-ABC234';
+  const c = construirCorreo({ codigo: 'HUR-ABC234', atleta: 'Atleta Prueba', para: 'familia@example.com', evaluacion, whatsappHeadCoach: '+56900000000', whatsappTexto: '+56 9 0000 0000', headCoach: 'Franco', whatsappMensaje: mensaje, evaluacionPendiente: true }, 'Banco Prueba');
+  const enlace = `https://wa.me/56900000000?text=${encodeURIComponent(mensaje)}`;
+  assert.ok(c.texto.includes(enlace));
+  assert.match(c.texto, /Próximo paso: envía tus datos a Franco, tu head coach, por WhatsApp/);
+  assert.ok(c.html.includes(enlace.replace(/&/g, '&amp;')));
+  assert.match(c.html, /Enviar mis datos a Franco por WhatsApp/);
+  assert.match(c.html, /te confirmará el equipo, los horarios y los valores/);
+  /* Sin mensaje no hay bloque de próximo paso. */
+  const sin = construirCorreo({ codigo: 'HUR-ABC234', atleta: 'Atleta Prueba', para: 'familia@example.com', evaluacion, whatsappHeadCoach: '+56900000000', whatsappTexto: '+56 9 0000 0000' }, 'Banco Prueba');
+  assert.doesNotMatch(sin.html, /Próximo paso/);
 });

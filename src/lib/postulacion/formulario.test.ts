@@ -13,7 +13,10 @@ import {
   generarCodigo,
   leerFecha,
   mensajeWhatsapp,
+  nombreHeadCoach,
   normalizarCelular,
+  textoExperiencia,
+  textosHabilidades,
   validarCampo,
   validarTodo,
 } from './formulario.ts';
@@ -84,21 +87,41 @@ test('código de postulación sin caracteres ambiguos', () => {
   assert.equal(ALFABETO_CODIGO.length, 32);
 });
 
-test('mensaje de WhatsApp lleva código, edad, experiencia y equipos, sin jornada', () => {
+test('mensaje de WhatsApp al head coach: saludo, código, edad, experiencia, habilidades y equipos', () => {
   const m = mensajeWhatsapp({
-    atleta: 'Ana Pérez',
+    atleta: 'Sofía Pérez',
     codigo: 'HUR-ABC234',
-    jornada: 'por coordinar con el head coach tras el pago',
+    jornada: 'por coordinar con el head coach',
     edad: 12,
-    experiencia: 'sin experiencia',
-    equipos: ['Huracán Rockstar'],
+    experiencia: textoExperiencia('con', '2', 'Firehouse'),
+    habilidades: textosHabilidades(['n2-flic-una-pierna', 'id-desconocido', 'n2-handvault']),
+    equipos: ['Huracán Xtreme Force', 'Huracán Power Electric'],
     contacto: 'Rosa Pérez',
+    headCoach: 'Franco',
   });
-  assert.match(m, /HUR-ABC234/);
-  assert.match(m, /comprobante/);
-  assert.match(m, /Edad en 2027: 12 años, sin experiencia/);
-  assert.match(m, /Rockstar/);
-  assert.doesNotMatch(m, /Jornada/);
+  assert.equal(
+    m,
+    [
+      'Hola Franco, quiero inscribir a Sofía Pérez en Huracán All Stars 2027.',
+      'Código: HUR-ABC234',
+      'Edad: 12 años · Experiencia: Con experiencia (2 años, Firehouse)',
+      'Habilidades: Flic flac a una pierna, Handvault',
+      'Equipos sugeridos: Xtreme Force, Power Electric',
+    ].join('\n'),
+  );
+  assert.doesNotMatch(m, /comprobante|Jornada/);
+});
+
+test('mensaje de WhatsApp sin habilidades ni nombre del head coach', () => {
+  const m = mensajeWhatsapp({ atleta: 'Ana', codigo: 'HUR-ABC234', jornada: '', edad: 8, experiencia: textoExperiencia('ninguna'), equipos: ['Huracán Rockstar'], contacto: 'Rosa' });
+  assert.match(m, /^Hola, quiero inscribir a Ana/);
+  assert.match(m, /Experiencia: Sin experiencia/);
+  assert.match(m, /Habilidades: ninguna declarada/);
+});
+
+test('nombre de pila del head coach desde el staff', () => {
+  assert.equal(nombreHeadCoach([{ nombre: 'Mónica Cofré', rol: 'Directiva' }, { nombre: 'Franco Pinto', rol: 'Fundador · Head coach' }]), 'Franco');
+  assert.equal(nombreHeadCoach([]), undefined);
 });
 
 test('mensaje de WhatsApp para grupos de inicio diferido no habla de comprobante ni jornada', () => {

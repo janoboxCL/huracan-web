@@ -9,7 +9,7 @@ const post: Postulacion = {
   equipo_interes: null, tipo_postulacion: 'individual', promociones_declaradas: ['hermanos'], contacto_nombre: 'María Pérez', contacto_parentesco: 'madre', contacto_telefono: '+56912345678',
   contacto_correo: 'familia@ejemplo.cl', programa_sugerido: 'prep', equipos_sugeridos: ['Huracán Xtreme Force'], jornada_id: null, jornada_tipo: 'por-asignar', equipo_evaluacion: null,
   evaluacion_horario: 'Viernes 4 de diciembre, 18:00 a 20:00', evaluacion_enviada_en: '2026-12-03T22:00:00Z', monto_estimado: 95000, desglose: [], equipo_asignado: 'Huracán Xtreme Force',
-  promocion_validada: null, notas_coach: 'Buena flexibilidad.', creado_en: '2026-12-01T15:00:00Z', actualizado_en: '2026-12-03T22:00:00Z',
+  promocion_validada: null, notas_coach: 'Buena flexibilidad.', primer_entrenamiento: null, creado_en: '2026-12-01T15:00:00Z', actualizado_en: '2026-12-03T22:00:00Z',
 };
 const pagos: Pago[] = [{ id: 'p1', postulacion_id: 'id-1', concepto: 'Inscripción, ropa y primera mensualidad', monto: 95000, comprobante_url: null, confirmado_en: '2026-12-03T21:00:00Z', confirmado_por: 'u1', creado_en: '2026-12-03T20:00:00Z' } as Pago];
 const ficha: Ficha = { postulacion_id: 'id-1', datos: { talla_polera: 'M', acepta_imagen: true }, completada_en: null, enlace_enviado_en: '2026-12-03T22:00:00Z', enlace_enviado_canal: 'correo', actualizado_en: '2026-12-03T22:00:00Z' };

@@ -3,7 +3,7 @@
    Se prueba con `npm test` y la usa la isla `src/components/postula/postula.ts`. */
 
 import { COMUNA_OTRA, esComunaDeLista } from './comunas.ts';
-import { edadEnTemporada, EDAD_MIN_INGRESO, MENSAJE_EDAD_MINIMA } from './reglas.ts';
+import { edadEnTemporada, EDAD_MIN_INGRESO, HABILIDADES, MENSAJE_EDAD_MINIMA } from './reglas.ts';
 
 /** Fecha de la primera jornada de evaluación: referencia para saber si hay que pedir apoderado. */
 export const FECHA_EVALUACION = '2026-12-05';
@@ -260,31 +260,61 @@ export interface DatosMensaje {
   codigo: string;
   /** Texto de la jornada elegida o, en los grupos de inicio diferido, de cuándo comienzan. */
   jornada: string;
-  /** Edad que cumple el atleta en 2027 y su experiencia: el head coach las pide junto al comprobante. */
+  /** Edad que cumple el atleta en 2027 y su experiencia (ver `textoExperiencia`). */
   edad?: number;
   experiencia?: string;
+  /** Textos de las habilidades declaradas (ver `textosHabilidades`). */
+  habilidades?: string[];
   equipos: string[];
   /** Quien escribe: apoderado o el propio atleta. */
   contacto: string;
+  /** Nombre de pila del head coach para el saludo (p. ej. «Franco»). */
+  headCoach?: string;
   /** Grupos que comienzan más adelante (Spirit, Team Parent): no hay comprobante ni jornada. */
   inicioDiferido?: boolean;
   /** No hay equipo sugerido: se pide orientación al head coach. */
   sinEquipo?: boolean;
 }
 
+/** `Con experiencia (2 años, Firehouse)`, `Poca experiencia` o `Sin experiencia`. */
+export function textoExperiencia(experiencia: string, anios?: string | number | null, club?: string | null): string {
+  if (experiencia === 'ninguna') return 'Sin experiencia';
+  if (experiencia === 'basica') return 'Poca experiencia';
+  const n = anios === undefined || anios === null || String(anios).trim() === '' ? null : Number(anios);
+  const detalle = [n !== null && Number.isFinite(n) ? `${n} ${n === 1 ? 'año' : 'años'}` : '', (club ?? '').trim()].filter(Boolean).join(', ');
+  return detalle ? `Con experiencia (${detalle})` : 'Con experiencia';
+}
+
+/** Ids de `HABILIDADES` → sus textos, en el orden declarado. Los ids desconocidos se omiten. */
+export function textosHabilidades(ids: readonly string[]): string[] {
+  return ids.map((id) => HABILIDADES.find((h) => h.id === id)?.texto).filter((t): t is string => !!t);
+}
+
+/** Nombre de pila del head coach desde el staff del contenido oficial (`Franco Pinto` → `Franco`). */
+export function nombreHeadCoach(direccion: readonly { nombre: string; rol: string }[]): string | undefined {
+  return direccion.find((p) => /head coach/i.test(p.rol))?.nombre.trim().split(/\s+/)[0];
+}
+
+/** Mensaje prellenado que la familia envía al head coach tras preinscribirse (flujo simplificado, dic 2026):
+ *  trae los datos que antes él volvía a preguntar, para que la conversación parta con todo. */
 export function mensajeWhatsapp(m: DatosMensaje): string {
   const equipos = m.equipos.length > 0 ? m.equipos.join(', ') : 'por definir con el coach';
+  const saludo = m.headCoach ? `Hola ${m.headCoach}` : 'Hola';
   if (m.sinEquipo) {
-    return [`Hola, soy ${m.contacto}.`, `Preinscribí a ${m.atleta} (código ${m.codigo}).`, 'El sitio no me sugirió un equipo. ¿Me orientas?'].join('\n');
+    return [`${saludo}, soy ${m.contacto}.`, `Preinscribí a ${m.atleta} (código ${m.codigo}).`, 'El sitio no me sugirió un equipo. ¿Me orientas?'].join('\n');
   }
   if (m.inicioDiferido) {
-    return [`Hola, soy ${m.contacto}.`, `Preinscribí a ${m.atleta} (código ${m.codigo}).`, `Equipos sugeridos: ${equipos}.`, `Inicio: ${m.jornada}.`].join('\n');
+    return [`${saludo}, soy ${m.contacto}.`, `Preinscribí a ${m.atleta} (código ${m.codigo}).`, `Equipos sugeridos: ${equipos}.`, `Inicio: ${m.jornada}.`].join('\n');
   }
+  const cortos = m.equipos.map((e) => e.replace(/^Huracán\s+/, ''));
+  const edad = m.edad !== undefined ? `Edad: ${m.edad} años` : '';
+  const experiencia = m.experiencia ? `Experiencia: ${m.experiencia}` : '';
   return [
-    `Hola, soy ${m.contacto}.`,
-    `Envío el comprobante de pago de la postulación ${m.codigo} de ${m.atleta}.`,
-    ...(m.edad !== undefined ? [`Edad en 2027: ${m.edad} años${m.experiencia ? `, ${m.experiencia}` : ''}.`] : []),
-    `Equipos sugeridos: ${equipos}.`,
+    `${saludo}, quiero inscribir a ${m.atleta} en Huracán All Stars 2027.`,
+    `Código: ${m.codigo}`,
+    ...(edad || experiencia ? [[edad, experiencia].filter(Boolean).join(' · ')] : []),
+    `Habilidades: ${m.habilidades && m.habilidades.length > 0 ? m.habilidades.join(', ') : 'ninguna declarada'}`,
+    `Equipos sugeridos: ${cortos.length > 0 ? cortos.join(', ') : 'por definir con el coach'}`,
   ].join('\n');
 }
 

@@ -16,16 +16,18 @@ test('se puede saltar la evaluación (Tiny y grupos de inicio diferido) y retroc
   assert.ok(transicionValida('pago_confirmado', 'pago_informado'));
 });
 
-test('no se puede pasar de preinscrita a asignada ni de asignada a preinscrita', () => {
-  assert.equal(transicionValida('preinscrita', 'asignada'), false);
+test('flujo simplificado: se inscribe desde cualquier estado activo y se puede deshacer', () => {
+  for (const e of ['preinscrita', 'pago_informado', 'pago_confirmado', 'evaluada'] as const) {
+    assert.ok(transicionValida(e, 'asignada'), e);
+    assert.ok(transicionValida('asignada', e), e);
+  }
   assert.equal(transicionValida('preinscrita', 'evaluada'), false);
-  assert.equal(transicionValida('asignada', 'preinscrita'), false);
 });
 
-test('toda postulación activa se puede cancelar y una cancelada solo se reactiva como preinscrita', () => {
+test('toda postulación activa puede pasar a «No siguió» y se reactiva como preinscrita o inscrita', () => {
   for (const e of ESTADOS.filter((x) => x !== 'cancelada')) assert.ok(transicionValida(e, 'cancelada'), e);
-  assert.deepEqual(transicionesDesde('cancelada'), ['preinscrita']);
-  assert.equal(transicionValida('cancelada', 'asignada'), false);
+  assert.deepEqual(transicionesDesde('cancelada'), ['preinscrita', 'asignada']);
+  assert.equal(transicionValida('cancelada', 'pago_confirmado'), false);
 });
 
 test('quedarse en el mismo estado es válido', () => {
@@ -39,13 +41,13 @@ test('esEstado reconoce solo los seis estados', () => {
 });
 
 test('validarGestion: transición inválida', () => {
-  const m = validarGestion({ estadoActual: 'preinscrita', estadoNuevo: 'asignada', equipoAsignado: 'Huracán X' });
-  assert.match(m ?? '', /No se puede pasar de «Preinscrita» a «Asignada»/);
+  const m = validarGestion({ estadoActual: 'preinscrita', estadoNuevo: 'evaluada', equipoAsignado: 'Huracán X' });
+  assert.match(m ?? '', /No se puede pasar de «Preinscrita» a «Evaluada»/);
 });
 
 test('validarGestion: asignada exige equipo', () => {
-  assert.match(validarGestion({ estadoActual: 'evaluada', estadoNuevo: 'asignada', equipoAsignado: null }) ?? '', /equipo asignado/);
-  assert.match(validarGestion({ estadoActual: 'evaluada', estadoNuevo: 'asignada', equipoAsignado: '  ' }) ?? '', /equipo asignado/);
+  assert.match(validarGestion({ estadoActual: 'evaluada', estadoNuevo: 'asignada', equipoAsignado: null }) ?? '', /elige primero el equipo/);
+  assert.match(validarGestion({ estadoActual: 'evaluada', estadoNuevo: 'asignada', equipoAsignado: '  ' }) ?? '', /elige primero el equipo/);
   assert.equal(validarGestion({ estadoActual: 'evaluada', estadoNuevo: 'asignada', equipoAsignado: 'Huracán X' }), null);
 });
 
@@ -82,7 +84,7 @@ test('planearGestion: sin equipo, o sin cambio de estado, no hay confirmación n
 
 test('planearGestion: un error de validación se devuelve sin plan de guardado', () => {
   const plan = planearGestion({ estadoActual: 'evaluada', estadoNuevo: 'asignada', equipoAsignado: null });
-  assert.match(plan.error ?? '', /equipo asignado/);
+  assert.match(plan.error ?? '', /elige primero el equipo/);
   assert.equal(plan.confirmacion, null);
 });
 

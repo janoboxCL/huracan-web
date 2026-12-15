@@ -9,21 +9,23 @@ export const ETIQUETA_ESTADO: Record<Estado, string> = {
   pago_informado: 'Pago informado',
   pago_confirmado: 'Pago confirmado',
   evaluada: 'Evaluada',
-  asignada: 'Asignada',
-  cancelada: 'Cancelada',
+  /* Flujo simplificado (dic 2026): «asignada» es la atleta inscrita en un equipo; «cancelada», la que no siguió. */
+  asignada: 'Inscrita',
+  cancelada: 'No siguió',
 };
 
-/* Flujo normal: preinscrita → pago informado → pago confirmado → evaluada → asignada.
-   Se permite saltar etapas hacia adelante (los Tiny y los grupos de inicio diferido no se
-   evalúan) y retroceder un paso para corregir un error. Cancelar se puede desde cualquier
-   estado activo; una cancelada solo se reactiva como preinscrita. */
+/* Flujo simplificado (dic 2026): el head coach conversa con la familia por WhatsApp y en el CRM
+   marca a la atleta como inscrita (asignada) en un equipo, desde cualquier estado activo. El pago
+   se registra aparte. Los estados de pago y evaluación se conservan para quien quiera usarlos.
+   Desde «Inscrita» se puede volver a cualquier estado anterior (corregir o deshacer). «No siguió»
+   (cancelada) se puede marcar desde cualquier estado activo y se reactiva como preinscrita o inscrita. */
 const TRANSICIONES: Record<Estado, readonly Estado[]> = {
-  preinscrita: ['pago_informado', 'pago_confirmado', 'cancelada'],
-  pago_informado: ['preinscrita', 'pago_confirmado', 'cancelada'],
+  preinscrita: ['pago_informado', 'pago_confirmado', 'asignada', 'cancelada'],
+  pago_informado: ['preinscrita', 'pago_confirmado', 'asignada', 'cancelada'],
   pago_confirmado: ['pago_informado', 'evaluada', 'asignada', 'cancelada'],
   evaluada: ['pago_confirmado', 'asignada', 'cancelada'],
-  asignada: ['evaluada', 'cancelada'],
-  cancelada: ['preinscrita'],
+  asignada: ['preinscrita', 'pago_informado', 'pago_confirmado', 'evaluada', 'cancelada'],
+  cancelada: ['preinscrita', 'asignada'],
 };
 
 export function transicionesDesde(estado: Estado): readonly Estado[] {
@@ -50,7 +52,7 @@ export function validarGestion(e: EntradaGestion): string | null {
     return `No se puede pasar de «${ETIQUETA_ESTADO[e.estadoActual]}» a «${ETIQUETA_ESTADO[e.estadoNuevo]}».`;
   }
   if (e.estadoNuevo === 'asignada' && !(e.equipoAsignado ?? '').trim()) {
-    return 'Para marcar la postulación como asignada, elige primero el equipo asignado.';
+    return 'Para marcar a la atleta como inscrita, elige primero el equipo.';
   }
   return null;
 }

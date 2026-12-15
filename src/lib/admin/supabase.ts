@@ -7,7 +7,7 @@ import { leerBanner, leerInscripciones } from './ajustes.ts';
 import { ErrorAdmin, MENSAJE_CONFLICTO, traducirError } from './errores.ts';
 import { ocupacionPorJornada } from './jornadas.ts';
 import type { Repositorio } from './repositorio.ts';
-import type { Administrador, Ajustes, CambiosPostulacion, DatosNuevoUsuario, JornadaAdmin, Ficha, Pago, Postulacion } from './tipos.ts';
+import type { Administrador, Ajustes, CambiosPostulacion, DatosNuevoUsuario, JornadaAdmin, Ficha, FichaResumen, Pago, Postulacion } from './tipos.ts';
 
 export const URL_SUPABASE_POR_DEFECTO = 'https://edvvueaduetlruiushvz.supabase.co';
 export const CLAVE_PUBLICABLE_POR_DEFECTO = 'sb_publishable_S7G3potppIsjlbFQ1sZmBw_y4AH2ToG';
@@ -18,7 +18,7 @@ const COLUMNAS_POSTULACION = [
   'es_antiguo', 'experiencia', 'club_anterior', 'anios_experiencia', 'posicion', 'habilidades', 'modalidad_deseada',
   'equipo_interes', 'tipo_postulacion', 'promociones_declaradas', 'contacto_nombre', 'contacto_parentesco',
   'contacto_telefono', 'contacto_correo', 'programa_sugerido', 'equipos_sugeridos', 'jornada_id', 'jornada_tipo', 'equipo_evaluacion',
-  'monto_estimado', 'desglose', 'evaluacion_horario', 'evaluacion_enviada_en', 'equipo_asignado', 'promocion_validada', 'notas_coach', 'creado_en', 'actualizado_en',
+  'monto_estimado', 'desglose', 'evaluacion_horario', 'evaluacion_enviada_en', 'equipo_asignado', 'promocion_validada', 'notas_coach', 'primer_entrenamiento', 'creado_en', 'actualizado_en',
 ].join(',');
 
 const MENSAJE_GENERICO_FUNCION = 'No se pudo completar la operación. Inténtalo de nuevo; si persiste, avisa a quien administra el sitio.';
@@ -222,6 +222,17 @@ export async function crearRepositorioSupabase(url: string, clave: string): Prom
         throw new ErrorAdmin('No se encontró la postulación o no tienes permiso para modificarla.', 'permisos');
       }
       return fila;
+    },
+
+    async actualizarVarias(ids, cambios: CambiosPostulacion) {
+      if (ids.length === 0) return [];
+      const r = await db.from('postulaciones').update(cambios).in('id', [...ids]).select(COLUMNAS_POSTULACION);
+      return (comprobar<Postulacion[]>(r as never) ?? []) as Postulacion[];
+    },
+
+    async listarFichasResumen() {
+      const r = await db.from('fichas').select('postulacion_id,completada_en,enlace_enviado_en').limit(5000);
+      return (comprobar(r as never) ?? []) as FichaResumen[];
     },
 
     async listarPagos(postulacionId) {

@@ -240,3 +240,10 @@ Consolidado al cierre de la etapa 1 (detalle por bloque más abajo):
 - **Eliminar inscripción** (ficha, solo head coach y administración): pide escribir el código de la inscripción; borra también sus pagos. RLS: política `postulaciones: borrado de la jefatura` (`es_jefatura()`); el rol coach no puede borrar.
 - **Usuarios** (`/admin/usuarios`, solo jefatura): crea la cuenta mediante `POST /api/admin/usuarios` (Pages Function con la clave de servicio, que verifica la sesión y el rol de quien llama). La cuenta nace con `user_metadata.debe_cambiar_clave = true`; en el primer ingreso el CRM redirige a `/admin/nueva-clave?primera=1` hasta que la persona define su contraseña. La marca es una guía de uso; el acceso a datos lo sigue controlando RLS.
 - Migración `20261126000004_usuarios_y_borrado.sql` (aplicada): columna `administradores.correo`, `es_jefatura()`, políticas nuevas.
+
+## 2026-12-15 · Flujo simplificado de inscripción y bandeja del head coach
+
+- Especificación y decisiones: `docs/flujo-postulacion.md`, sección «Flujo simplificado».
+- Nuevo: `src/pages/admin/index.astro` (Bandeja), `src/components/admin/bandeja.ts`, `src/lib/admin/bandeja.ts` (con pruebas), `src/lib/servidor/mensaje-head-coach.ts`, migración `20261215000001_flujo_simplificado.sql`. El resumen pasó a `/admin/resumen`.
+- Cambiado: mensaje y botón de WhatsApp de la pantalla final de `/postula`, correo de confirmación (bloque «Próximo paso»), rótulos y transiciones de estados, detalle sin correo automático al cambiar el estado.
+- Probado: `npm test` (194 pruebas), `npx astro check`, `npm run build`; bandeja recorrida en modo demostración con Chrome a 390 y 1280 px (inscribir, deshacer, buscar pegando el mensaje, selección múltiple, cambiar fecha, enviar ficha), sin errores de consola ni desborde horizontal; pantalla final de `/postula` con estado guardado.

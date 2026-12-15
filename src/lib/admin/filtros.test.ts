@@ -11,7 +11,7 @@ function post(parcial: Partial<Postulacion>): Postulacion {
     posicion: null, habilidades: [], modalidad_deseada: null, equipo_interes: null, tipo_postulacion: 'individual', promociones_declaradas: [],
     contacto_nombre: 'Rosa Pérez', contacto_parentesco: 'madre', contacto_telefono: '+56912345678', contacto_correo: 'r@x.cl',
     programa_sugerido: 'novice', equipos_sugeridos: [], jornada_id: '2026-12-05-1200', jornada_tipo: 'jornadas', equipo_evaluacion: null, evaluacion_horario: null, evaluacion_enviada_en: null, monto_estimado: 0, desglose: [],
-    equipo_asignado: null, promocion_validada: null, notas_coach: null, creado_en: '2026-11-25T12:00:00Z', actualizado_en: '2026-11-25T12:00:00Z',
+    equipo_asignado: null, promocion_validada: null, notas_coach: null, primer_entrenamiento: null, creado_en: '2026-11-25T12:00:00Z', actualizado_en: '2026-11-25T12:00:00Z',
     ...parcial,
   };
 }

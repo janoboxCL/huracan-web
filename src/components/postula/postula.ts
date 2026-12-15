@@ -25,6 +25,8 @@ import {
   mensajeWhatsapp,
   mensajeWhatsappSinCodigo,
   normalizarCelular,
+  textoExperiencia,
+  textosHabilidades,
   validarCampo,
   validarTodo,
   type DatosPostulacion,
@@ -43,6 +45,8 @@ interface DatosPagina {
   /** Horario habitual de cada equipo (evaluación posterior a las audiciones). */
   franjas: Record<string, Franja[]>;
   telefono: string;
+  /** Nombre de pila del head coach (saludo del mensaje y texto del botón). */
+  headCoach?: string;
   programas: Record<ProgramaId, string>;
 }
 
@@ -838,9 +842,11 @@ function actualizarEnlaceWhatsapp(): void {
     codigo: conf.codigo,
     jornada: textoJornadaElegida(evaluacionActual),
     edad: evaluacionActual.edad,
-    experiencia: conf.datos.experiencia === 'con' ? 'con experiencia' : conf.datos.experiencia === 'basica' ? 'con poca experiencia' : 'sin experiencia',
+    experiencia: textoExperiencia(d.experiencia, d.aniosExperiencia, d.clubAnterior),
+    habilidades: textosHabilidades(d.habilidades),
     equipos: evaluacionActual.equipos.map((e) => e.nombre),
     contacto: quienEscribe(d),
+    ...(datosPagina.headCoach ? { headCoach: datosPagina.headCoach } : {}),
     inicioDiferido: esDiferido(evaluacionActual),
     sinEquipo: esSinEquipo(evaluacionActual),
   });
@@ -849,7 +855,7 @@ function actualizarEnlaceWhatsapp(): void {
 
 function textoCorreo(conf: Confirmacion, diferido: boolean): string {
   if (conf.correoEnviado === null) return 'Modo de prueba: no se envía correo.';
-  if (conf.correoEnviado) return `Te enviamos un correo a ${conf.datos.correo.trim()} ${diferido ? 'con el resumen de tu preinscripción' : 'con los datos de transferencia'}.`;
+  if (conf.correoEnviado) return `Te enviamos un correo a ${conf.datos.correo.trim()} ${diferido ? 'con el resumen de tu preinscripción' : 'con el resumen y los datos de transferencia'}.`;
   return 'No pudimos enviar el correo; el head coach te escribirá por WhatsApp.';
 }
 
@@ -881,7 +887,7 @@ function pintarJornada(ev: Evaluacion): void {
     caja.innerHTML = `<ul class="avisos-inicio" role="list">${items}</ul><p>No pasan por la evaluación de diciembre.</p>`;
     return;
   }
-  caja.innerHTML = '<p>El head coach te indicará el día y la hora de tu evaluación una vez que pagues y le envíes el comprobante, con tu edad y si tienes experiencia.</p>';
+  caja.innerHTML = '<p>El head coach te confirmará el equipo, los horarios y los valores, y coordinará contigo el día de tu primer entrenamiento.</p>';
 }
 
 async function pintarResultado(): Promise<void> {
@@ -918,10 +924,10 @@ async function pintarResultado(): Promise<void> {
   $('#res-pasos').hidden = sp;
   $('#res-pago-texto').hidden = !sp;
   $('#res-pago-texto').textContent = sin ? 'El head coach te contactará por WhatsApp para orientarte.' : dif ? 'El head coach te avisará por WhatsApp cuando el grupo esté por comenzar.' : '';
-  $('#res-codigo-ayuda').textContent = sp ? 'Guárdalo: lo necesitas cuando escribas al head coach.' : 'Guárdalo: lo necesitas al enviar el comprobante.';
+  $('#res-codigo-ayuda').textContent = 'Guárdalo: va incluido en el mensaje de WhatsApp al head coach.';
   $('#res-equipos-nota').textContent = sin ? 'El head coach te orientará para definir el equipo.' : dif ? 'El head coach confirma tu grupo antes del inicio.' : 'Son equipos posibles según la edad y la experiencia. El head coach asigna tu equipo.';
-  $('#res-confirmar-texto').textContent = sin ? 'Al confirmar guardamos tu preinscripción. El head coach te contactará por WhatsApp para orientarte.' : dif ? 'Al confirmar guardamos tu preinscripción. El head coach te avisará cuando el grupo esté por comenzar.' : 'Al confirmar guardamos tu preinscripción. Después te mostramos los datos de pago y los pasos a seguir.';
-  $('#whatsapp-texto').textContent = sp ? 'Escribir al head coach por WhatsApp' : 'Enviar comprobante por WhatsApp';
+  $('#res-confirmar-texto').textContent = sin ? 'Al confirmar guardamos tu preinscripción. El head coach te contactará por WhatsApp para orientarte.' : dif ? 'Al confirmar guardamos tu preinscripción. El head coach te avisará cuando el grupo esté por comenzar.' : 'Al confirmar guardamos tu preinscripción. Después podrás enviar tus datos al head coach por WhatsApp.';
+  $('#whatsapp-texto').textContent = sp ? 'Escribir al head coach por WhatsApp' : `Enviar mis datos ${datosPagina.headCoach ? `a ${datosPagina.headCoach}` : 'al head coach'} por WhatsApp`;
 
   /* Antes de confirmar: vista previa. Después: código, cómo pagar y WhatsApp. */
   $('#res-confirmada').hidden = !conf;

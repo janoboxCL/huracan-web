@@ -718,17 +718,8 @@ class Detalle {
       }
     }
 
-    /* Pasar a «Pago confirmado» sin pago confirmado es el flujo completo: registra y confirma el pago,
-       asigna el equipo y envía el correo. No se piden esos pasos por separado. */
-    if (estado === 'pago_confirmado' && this.p.estado !== 'pago_confirmado' && !this.pagos.some((x) => x.confirmado_en)) {
-      const selector = consulta<HTMLSelectElement>('#c-equipo');
-      if (equipo && [...selector.options].some((o) => o.value === equipo)) {
-        selector.value = equipo;
-        this.pintarEvaluacion();
-      }
-      return this.enviarEvaluacion();
-    }
-
+    /* Flujo simplificado (dic 2026): cambiar el estado solo guarda el estado; no registra pagos ni envía correos.
+       El correo con equipo y horario sigue disponible, a pedido, en su propio panel. */
     const plan = planearGestion({ estadoActual: this.p.estado, estadoNuevo: estado, equipoAsignado: equipo, jornada });
     if (plan.error) return avisar(aviso, 'error', plan.error);
     if (plan.confirmacion && !window.confirm(plan.confirmacion)) return;

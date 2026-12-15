@@ -20,13 +20,17 @@ export interface DatosCorreo {
   actualizada?: boolean;
   sinInstruccionesPago?: boolean;
   evaluacionPendiente?: boolean;
+  /** Nombre de pila del head coach (p. ej. «Franco»). */
+  headCoach?: string;
+  /** Mensaje prellenado para que la familia envíe sus datos al head coach por WhatsApp (ver `mensajeWhatsapp`). */
+  whatsappMensaje?: string;
 }
 
 const escapar = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 function lineaJornada(d: DatosCorreo): string {
-  if (d.evaluacionPendiente) return 'Tu evaluación está por confirmar. Cuando el head coach asigne tu equipo, te enviaremos por correo el día y la hora.';
+  if (d.evaluacionPendiente) return 'El head coach te confirmará el equipo, los horarios y los valores, y coordinará contigo el día de tu primer entrenamiento.';
   const j = d.evaluacion.jornada;
   if (j.tipo === 'sin-evaluacion' && j.motivo === 'sin-equipo') return 'El head coach te contactará por WhatsApp para orientarte y coordinar tu evaluación.';
   if (j.tipo === 'sin-evaluacion') return 'Los equipos Tiny no tienen evaluación: pasan directo a su primera práctica. El head coach te indicará día y hora.';
@@ -34,8 +38,16 @@ function lineaJornada(d: DatosCorreo): string {
     const inicios = j.inicios.map((i) => `${i.equipo.replace('Huracán ', '')} comienza en ${i.inicio}`).join('; ');
     return `${inicios}. No pasa por la evaluación de diciembre: el head coach te avisará por WhatsApp.`;
   }
-  return 'Tu evaluación aún no tiene día ni hora: el head coach te los indicará cuando hayas pagado y le envíes el comprobante.';
+  return 'El head coach te confirmará el equipo, los horarios y los valores, y coordinará contigo el día de tu primer entrenamiento.';
 }
+
+/** Enlace de WhatsApp al head coach con el mensaje prellenado, o `null` si falta el número o el mensaje. */
+function enlaceDatosHeadCoach(d: DatosCorreo): string | null {
+  const numero = d.whatsappHeadCoach.replace(/\D/g, '');
+  return numero && d.whatsappMensaje ? `https://wa.me/${numero}?text=${encodeURIComponent(d.whatsappMensaje)}` : null;
+}
+
+const quienCoach = (d: DatosCorreo) => (d.headCoach ? `a ${d.headCoach}, tu head coach,` : 'al head coach');
 
 /* ── HTML de marca ──────────────────────────────────────────
    Compatible con clientes de correo: tablas, estilos en línea, Arial/Helvetica, sin JS ni CSS
@@ -73,9 +85,17 @@ function tablaMontos(filas: FilaMonto[]): string {
 function htmlCorreo(d: DatosCorreo, p: { equipos: string; filas: FilaMonto[]; notasMontos: string[]; diferido: boolean; sinEquipo: boolean; transferencia: string | undefined; cierre: string }): string {
   const intro = `<tr><td style="padding:28px 28px 20px 28px">${parrafo(d.actualizada ? `Información actualizada de la preinscripción de ${d.atleta} para la temporada 2027. Este correo reemplaza al anterior; no es una nueva inscripción. Edad durante 2027: ${d.evaluacion.edad} años.` : `Recibimos la preinscripción de ${d.atleta} para la temporada 2027.`, 'font-size:17px;line-height:24px;font-weight:bold;margin:0')}</td></tr>`;
   const codigo = `<tr><td style="padding:0 28px 24px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background-color:${AMARILLO};padding:16px 12px;font-family:${FUENTE};color:${NEGRO}"><div style="font-size:12px;line-height:16px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:${NEGRO}">Código de postulación</div><div style="padding-top:4px;font-size:28px;line-height:34px;font-weight:bold;letter-spacing:2px;color:${NEGRO}">${escapar(d.codigo)}</div></td></tr></table></td></tr>`;
+  const enlace = enlaceDatosHeadCoach(d);
+  const siguiente = enlace
+    ? bloque(
+        'Próximo paso',
+        parrafo(`Contacta ${quienCoach(d)} por WhatsApp. Con este botón le envías tus datos ya escritos (código, edad, experiencia y habilidades): él te confirmará el equipo, los horarios y los valores.`, 'margin:0 0 12px') +
+          botonEnlace(enlace, `Enviar mis datos${d.headCoach ? ` a ${d.headCoach}` : ''} por WhatsApp`),
+      )
+    : '';
   const equipos = p.sinEquipo
     ? bloque('Equipos sugeridos', parrafo('Por ahora no tenemos un equipo sugerido para estos datos. El head coach te orientará por WhatsApp.', 'margin:0'))
-    : bloque('Equipos sugeridos', parrafo(p.equipos, 'font-weight:bold;margin:0 0 6px') + parrafo('El head coach confirma el equipo final en la evaluación.', 'margin:0'));
+    : bloque('Equipos sugeridos', parrafo(p.equipos, 'font-weight:bold;margin:0 0 6px') + parrafo('El head coach confirma el equipo final.', 'margin:0'));
   const jornada = bloque('Evaluación', parrafo(lineaJornada(d), 'margin:0'));
   const llegar =
     d.comoLlegar && d.comoLlegar.length > 0
@@ -95,7 +115,7 @@ function htmlCorreo(d: DatosCorreo, p: { equipos: string; filas: FilaMonto[]; no
   } else {
     pago = bloque('Dudas', parrafo(p.cierre, 'margin:0'));
   }
-  return envolverHtml(`Postulación ${d.codigo} · Huracán All Stars 2027`, `${intro}${codigo}${equipos}${jornada}${montos}${pago}${llegar}`, d);
+  return envolverHtml(`Postulación ${d.codigo} · Huracán All Stars 2027`, `${intro}${codigo}${siguiente}${equipos}${jornada}${montos}${pago}${llegar}`, d);
 }
 
 /** Cascarón común de los correos: cabecera de marca, tarjeta blanca con las filas y pie con el WhatsApp del head coach. */
@@ -131,7 +151,7 @@ export function construirCorreo(d: DatosCorreo, transferencia: string | undefine
   if (d.sinInstruccionesPago) notasMontos.push('Si ya realizaste pagos, se conservan. No realices un nuevo pago por este correo; consulta el saldo con el head coach.');
   const cierre = sinPago
     ? `Si tienes dudas, escribe al head coach por WhatsApp (${d.whatsappTexto}) indicando tu código ${d.codigo}.`
-    : `Después de pagar, envía el comprobante al head coach por WhatsApp (${d.whatsappTexto}) indicando tu código ${d.codigo}, la edad del atleta y si tiene experiencia. Con eso el head coach te dirá el equipo y el día y la hora de la evaluación.${
+    : `Contacta al head coach por WhatsApp (${d.whatsappTexto}) indicando tu código ${d.codigo}: te confirmará el equipo, los horarios y los valores. Después de pagar, envíale el comprobante y coordinan el día de tu primer entrenamiento.${
         d.correoPagos
           ? ` También puedes enviarlo al correo ${d.correoPagos}, indicando en el asunto el nombre del atleta, quién paga y qué pagas.`
           : ''
@@ -141,10 +161,11 @@ export function construirCorreo(d: DatosCorreo, transferencia: string | undefine
   const lineas = [
     d.actualizada ? `Información actualizada de la preinscripción de ${d.atleta} para la temporada 2027. Este correo reemplaza al anterior; no es una nueva inscripción. Edad durante 2027: ${d.evaluacion.edad} años.` : `Recibimos la preinscripción de ${d.atleta} para la temporada 2027.`,
     `Código de postulación: ${d.codigo}`,
+    ...(enlaceDatosHeadCoach(d) ? ['', `Próximo paso: envía tus datos ${quienCoach(d)} por WhatsApp con este enlace (el mensaje ya va escrito): ${enlaceDatosHeadCoach(d)}`] : []),
     '',
     sinEquipo
       ? 'Por ahora no tenemos un equipo sugerido para estos datos. El head coach te orientará por WhatsApp.'
-      : `Equipos sugeridos: ${equipos}. El head coach confirma el equipo final en la evaluación.`,
+      : `Equipos sugeridos: ${equipos}. El head coach confirma el equipo final.`,
     lineaJornada(d),
     '',
     ...montos,

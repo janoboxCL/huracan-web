@@ -48,6 +48,8 @@ export interface Postulacion {
   equipo_asignado: string | null;
   promocion_validada: string | null;
   notas_coach: string | null;
+  /** Fecha (AAAA-MM-DD) en que la atleta se presenta a su primer entrenamiento. Opcional. */
+  primer_entrenamiento: string | null;
   creado_en: string;
   actualizado_en: string;
 }
@@ -58,6 +60,7 @@ export interface CambiosPostulacion {
   equipo_asignado?: string | null;
   promocion_validada?: string | null;
   notas_coach?: string | null;
+  primer_entrenamiento?: string | null;
 }
 
 export interface Pago {
@@ -80,6 +83,9 @@ export interface Ficha {
   enlace_enviado_canal: 'correo' | 'whatsapp' | 'enlace' | null;
   actualizado_en: string;
 }
+
+/** Estado de la ficha sin las respuestas (para las listas del CRM). */
+export type FichaResumen = Pick<Ficha, 'postulacion_id' | 'completada_en' | 'enlace_enviado_en'>;
 
 export type CanalFicha = 'correo' | 'whatsapp' | 'enlace';
 

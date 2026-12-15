@@ -8,6 +8,7 @@ import contenido from '../../docs/contenido/huracan-2027.json';
 import { edadEnTemporada, evaluarPostulacion, preciosDesdeContenido, type EquipoBase, type ContenidoPrecios } from '../../src/lib/postulacion/reglas.ts';
 import type { ContextoFuncion } from '../../src/lib/servidor/entorno.ts';
 import { enviarCorreo } from '../../src/lib/servidor/correo.ts';
+import { HEAD_COACH, mensajeHeadCoach } from '../../src/lib/servidor/mensaje-head-coach.ts';
 import { ErrorSupabase, leerCopiasOcultas, rpc } from '../../src/lib/servidor/supabase.ts';
 import { validarPostulacion } from '../../src/lib/servidor/validar.ts';
 
@@ -102,6 +103,8 @@ export const onRequestPost = async ({ request, env }: ContextoFuncion): Promise<
         direccion: contacto.direccion,
         comoLlegar: contacto.comoLlegar,
         correoPagos: contacto.correoPagos,
+        ...(HEAD_COACH ? { headCoach: HEAD_COACH } : {}),
+        whatsappMensaje: mensajeHeadCoach(d, creada.codigo, evaluacion),
         copiasOcultas: await leerCopiasOcultas(env),
       });
     } catch (error) {

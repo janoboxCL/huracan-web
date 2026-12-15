@@ -180,3 +180,43 @@ El club entregó una versión nueva del PDF que reemplaza a la del 26 nov (41 p�
 - Sin cambios respecto del 26 nov: páginas de información general, proceso de postulación, programas, equipos (Recreativo, Novice, Prep, International) y promoción Junior/Senior 2.2.
 
 **Conflicto que sigue abierto:** el PDF dice que Runway Diva, Super Models y Titanium Black son de 15 a 19 años; el sitio usa 12 a 19 por respuesta directa del club (commit 2708c21).
+
+## Flujo simplificado (acordado con Franco el 11 dic 2026; implementado el 15 dic 2026)
+
+Reemplaza el paso 6 («Confirmación del coach y envío de la ficha») y el «Pago confirmado con correo automático» del 3 dic.
+
+**Familia (web).** Lee el informativo y el reglamento, hace la preinscripción y en la pantalla final ve su código, el total estimado y el botón «Enviar mis datos a Franco por WhatsApp». El mensaje va prellenado, solo con datos y el código (sin enlace al CRM):
+
+```
+Hola Franco, quiero inscribir a {nombre} en Huracán All Stars 2027.
+Código: {código}
+Edad: {edad} años · Experiencia: {experiencia}
+Habilidades: {habilidades o «ninguna declarada»}
+Equipos sugeridos: {equipos, nombre corto}
+```
+
+El correo de confirmación trae el mismo botón en un bloque «Próximo paso» y el texto «el head coach te confirmará el equipo, los horarios y los valores». El número de destino es el de Franco (`contacto.whatsappHeadCoach` del JSON; el nombre sale del staff). El mensaje lo arma `mensajeWhatsapp` (formulario.ts) en el navegador y `mensajeHeadCoach` (servidor) para el correo.
+
+**Fuera del sistema.** Franco conversa con la familia, da los valores, recibe la transferencia y agenda el primer entrenamiento.
+
+**CRM: Bandeja (`/admin`, pantalla de inicio).** Pensada para el celular:
+
+- Pestañas: Pendientes (preinscrita, pago informado/confirmado o evaluada, sin inscribir; de la más antigua a la más nueva), Inscritas, Ficha por enviar y No siguió.
+- Buscador por código o nombre: acepta el código con o sin «HUR-» o el mensaje de WhatsApp pegado entero; si queda una sola atleta, la destaca y deja el foco en su botón principal.
+- Inscribir: el equipo sugerido viene preseleccionado; «Inscrita» es 1 toque (2 si se cambia el equipo). Guarda estado `asignada`, el equipo y, como primer entrenamiento, la próxima sesión del equipo según su horario habitual (editable en Inscritas). Sin confirmaciones: aviso con «Deshacer» durante 7 segundos.
+- «No siguió» (estado `cancelada`) con 1 toque y «Volver a pendientes» para reactivar.
+- Selección múltiple en Pendientes: filtrar por equipo sugerido, marcar varias e «Inscribir» con un equipo común o «No siguió».
+- Inscritas: equipo y fecha del primer entrenamiento editables en la fila; se guardan solos. Cada cambio de equipo queda en `historial_equipo` (trigger en la base).
+- Ficha por enviar: inscritas cuyo primer entrenamiento es hoy o ya pasó y aún no reciben el enlace. «Enviar ficha por WhatsApp» abre el chat de la familia con el mensaje y el enlace de la segunda etapa (ya existente); «Por correo» la envía de a una.
+- Ninguna acción de la bandeja envía correos automáticos. En el detalle, cambiar el estado ya no dispara el «flujo completo» del 3 dic; el correo con equipo y horario queda disponible a pedido en su panel.
+
+**Estados.** Se conservan los seis de la base; en el CRM «asignada» se rotula «Inscrita» y «cancelada», «No siguió». Desde cualquier estado activo se puede inscribir, y desde «Inscrita» volver a cualquier estado anterior. Inscripción y pago van separados por ahora.
+
+**Base de datos.** Migración `20261215000001_flujo_simplificado.sql`: columna `postulaciones.primer_entrenamiento` y tabla `historial_equipo` con su trigger (solo agrega; aplicada en producción el 15 dic 2026).
+
+**Pendiente.**
+
+- Validar con Franco si marcar «Inscrita» debe registrar también el pago (hoy no).
+- Módulo de pagos para Franco y Mónica (pagado, al día, atrasado; registro manual), por coordinar con Mónica.
+- Recordatorios y envíos masivos por correo (de a uno o en lotes de máximo 50 al día).
+- El número de WhatsApp del head coach sigue en el JSON del contenido; la especificación pedía editarlo desde el CRM.

@@ -157,6 +157,7 @@ export function crearEstadoDemo({ equipos, precios }: DatosBase): Estado_ {
       equipo_asignado: equipoAsignado,
       promocion_validada: perfil.promocionValidada ?? null,
       notas_coach: perfil.notas ?? null,
+      primer_entrenamiento: perfil.estado === 'asignada' ? '2026-12-07' : null,
       creado_en: creado,
       actualizado_en: creado,
     });
@@ -297,6 +298,18 @@ export function crearRepositorioDemo(datos: DatosBase, almacen: Storage | null):
       return structuredClone(p);
     },
 
+    async actualizarVarias(ids, cambios: CambiosPostulacion) {
+      await esperar();
+      const ahora = new Date().toISOString();
+      const filas = estado.postulaciones.filter((x) => ids.includes(x.id));
+      filas.forEach((p) => Object.assign(p, cambios, { actualizado_en: ahora }));
+      guardar();
+      return structuredClone(filas);
+    },
+    async listarFichasResumen() {
+      await esperar(60);
+      return [...fichasDemo.values()].map(({ postulacion_id, completada_en, enlace_enviado_en }) => ({ postulacion_id, completada_en, enlace_enviado_en }));
+    },
     async leerFicha(postulacionId) {
       await esperar();
       return structuredClone(fichasDemo.get(postulacionId) ?? null);

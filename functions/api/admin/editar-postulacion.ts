@@ -8,6 +8,7 @@ import { esMenorDeEdad, textoDiaJornada } from '../../../src/lib/postulacion/for
 import { edadEnTemporada, evaluarPostulacion, preciosDesdeContenido, type EquipoBase, type ContenidoPrecios } from '../../../src/lib/postulacion/reglas.ts';
 import { franjasPorEquipo, textoHorarioEquipo, type DiaHorario } from '../../../src/lib/postulacion/horarios.ts';
 import { enviarCorreo } from '../../../src/lib/servidor/correo.ts';
+import { HEAD_COACH, mensajeHeadCoach } from '../../../src/lib/servidor/mensaje-head-coach.ts';
 import { leerCopiasOcultas } from '../../../src/lib/servidor/supabase.ts';
 
 const equipos = contenido.equipos as unknown as EquipoBase[];
@@ -112,6 +113,8 @@ export const onRequestPost = async ({ request, env }: ContextoFuncion): Promise<
           ...(horarioEquipo ? { horarioEquipo } : {}), ...contenido.contacto,
           actualizada: true, sinInstruccionesPago: tienePagos,
           evaluacionPendiente: tipo === 'por-asignar' || (tipo === 'horario-equipo' && !equipoEvaluacion),
+          ...(HEAD_COACH ? { headCoach: HEAD_COACH } : {}),
+          ...(tienePagos ? {} : { whatsappMensaje: mensajeHeadCoach(d, p.codigo, evalCorreo) }),
           copiasOcultas: await leerCopiasOcultas(env) });
       } catch { console.warn('No se pudo enviar correo administrativo'); }
       console.info(JSON.stringify({ evento: 'crm_postulacion_correo', actor: u.id, postulacion: id, fecha: new Date().toISOString(), aceptado: correoEnviado }));

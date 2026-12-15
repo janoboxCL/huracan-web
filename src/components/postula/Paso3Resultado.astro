@@ -2,7 +2,7 @@
 /* Paso 3 · Resultado. El armazón es estático; la isla (`postula.ts`) pinta equipos, jornadas y monto
    con `evaluarPostulacion` (reglas.ts).
    Antes de confirmar NO se guarda nada: se muestra una vista previa y el botón «Confirmar mi preinscripción».
-   Al confirmar (una sola vez, con la jornada ya elegida) aparecen el código, el cómo pagar y WhatsApp.
+   Al confirmar (una sola vez) aparecen el código, los pasos a seguir y el botón para enviar los datos al head coach por WhatsApp.
    Sin datos bancarios: llegan por correo. */
 import Boton from '../ui/Boton.astro';
 import Etiqueta from '../ui/Etiqueta.astro';
@@ -24,20 +24,20 @@ import Etiqueta from '../ui/Etiqueta.astro';
     <div class="codigo" aria-labelledby="codigo-etiqueta">
       <p class="codigo__etiqueta" id="codigo-etiqueta">Tu código de postulación</p>
       <p class="codigo__valor disp" id="res-codigo"></p>
-      <p class="campo__ayuda" id="res-codigo-ayuda">Guárdalo: lo necesitas al enviar el comprobante.</p>
+      <p class="campo__ayuda" id="res-codigo-ayuda">Guárdalo: va incluido en el mensaje de WhatsApp al head coach.</p>
     </div>
     <div class="bloque" aria-labelledby="res-pago-titulo">
       <h3 class="bloque__titulo" id="res-pago-titulo">Pasos a seguir</h3>
       <p id="res-correo"></p>
       <ol class="pasos-pago" id="res-pasos">
-        <li>Paga el total indicado con los datos de transferencia que te enviamos por correo.</li>
-        <li><strong>Envía el comprobante al head coach por WhatsApp</strong> con tu código, la edad del atleta y si tiene experiencia.</li>
-        <li>El head coach te indicará el equipo y el día y la hora de la evaluación. No hay evaluación sin pago.</li>
+        <li><strong>Envía tus datos al head coach por WhatsApp</strong> con el botón de abajo: el mensaje ya lleva tu código, la edad, la experiencia y las habilidades del atleta.</li>
+        <li>El head coach te confirmará el equipo, los horarios y los valores. Los datos de transferencia también te llegaron por correo.</li>
+        <li>Con el pago hecho, coordinan el día de tu primer entrenamiento.</li>
       </ol>
       <p id="res-pago-texto" hidden></p>
     </div>
     <div class="acciones acciones--pila">
-      <Boton href="#" externo tamano="grande" class="js-whatsapp"><span id="whatsapp-texto">Enviar comprobante por WhatsApp</span></Boton>
+      <Boton href="#" externo tamano="grande" class="js-whatsapp"><span id="whatsapp-texto">Enviar mis datos por WhatsApp</span></Boton>
       <p class="campo__ayuda" id="whatsapp-estado" aria-live="polite"></p>
     </div>
   </section>
