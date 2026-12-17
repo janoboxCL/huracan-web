@@ -220,3 +220,5 @@ El correo de confirmación trae el mismo botón en un bloque «Próximo paso» y
 - Módulo de pagos para Franco y Mónica (pagado, al día, atrasado; registro manual), por coordinar con Mónica.
 - Recordatorios y envíos masivos por correo (de a uno o en lotes de máximo 50 al día).
 - El número de WhatsApp del head coach sigue en el JSON del contenido; la especificación pedía editarlo desde el CRM.
+
+**Filtro por ficha (17 dic 2026).** En `/admin/postulaciones` hay un filtro «Ficha»: completa, incompleta (solo preinscripción), enviada sin completar y sin enviar, con el conteo de cada opción. La tabla suma la columna «Ficha» y el resumen sobre la tabla muestra cuántas fichas completas e incompletas tiene la lista filtrada.

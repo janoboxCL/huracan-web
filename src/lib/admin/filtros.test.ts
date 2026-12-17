@@ -1,7 +1,7 @@
 /* Pruebas de filtros, búsqueda y orden de la lista de postulaciones (`npm test`). */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contarPorEstado, FILTROS_VACIOS, filtrarPostulaciones, filtrosAParametros, filtrosDesdeParametros, hayFiltros, normalizarTexto, SIN_JORNADA } from './filtros.ts';
+import { contarPorEstado, contarPorFicha, FILTROS_VACIOS, filtrarPostulaciones, filtrosAParametros, filtrosDesdeParametros, hayFiltros, normalizarTexto, SIN_JORNADA } from './filtros.ts';
 import type { Postulacion } from './tipos.ts';
 
 function post(parcial: Partial<Postulacion>): Postulacion {
@@ -70,7 +70,7 @@ test('contarPorEstado cuenta los seis estados', () => {
 });
 
 test('los filtros viajan por la URL y se ignoran los valores desconocidos', () => {
-  const f = { estado: 'evaluada' as const, jornada: SIN_JORNADA, programa: 'prep' as const, busqueda: ' ana ', orden: 'antiguas' as const };
+  const f = { estado: 'evaluada' as const, jornada: SIN_JORNADA, programa: 'prep' as const, ficha: '' as const, busqueda: ' ana ', orden: 'antiguas' as const };
   const url = filtrosAParametros(f);
   assert.equal(url.toString(), 'estado=evaluada&jornada=sin&programa=prep&q=ana&orden=antiguas');
   assert.deepEqual(filtrosDesdeParametros(url), { ...f, busqueda: 'ana' });
@@ -82,4 +82,23 @@ test('hayFiltros', () => {
   assert.equal(hayFiltros(FILTROS_VACIOS), false);
   assert.equal(hayFiltros({ ...FILTROS_VACIOS, busqueda: ' ' }), false);
   assert.equal(hayFiltros({ ...FILTROS_VACIOS, estado: 'asignada' }), true);
+});
+
+test('filtro por ficha: completa, incompleta (solo primera etapa), enviada sin completar y sin enviar', () => {
+  const lista = [post({ id: '1', codigo: 'HUR-AAAAAA' }), post({ id: '2', codigo: 'HUR-BBBBBB' }), post({ id: '3', codigo: 'HUR-CCCCCC' })];
+  const fichas = new Map([
+    ['1', 'completa' as const],
+    ['2', 'enviada' as const],
+  ]);
+  const de = (ficha: typeof FILTROS_VACIOS.ficha) => ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, ficha, orden: 'antiguas' }, fichas)).sort();
+  assert.deepEqual(de('completa'), ['1']);
+  assert.deepEqual(de('incompleta'), ['2', '3']);
+  assert.deepEqual(de('enviada'), ['2']);
+  assert.deepEqual(de('sin-enviar'), ['3']);
+  assert.equal(de('').length, 3);
+  assert.deepEqual(contarPorFicha(lista, fichas), { completa: 1, enviada: 1, 'sin-enviar': 1 });
+  assert.equal(filtrosDesdeParametros(new URLSearchParams('ficha=incompleta')).ficha, 'incompleta');
+  assert.equal(filtrosDesdeParametros(new URLSearchParams('ficha=otra')).ficha, '');
+  assert.equal(filtrosAParametros({ ...FILTROS_VACIOS, ficha: 'completa' }).toString(), 'ficha=completa');
+  assert.equal(hayFiltros({ ...FILTROS_VACIOS, ficha: 'completa' }), true);
 });
