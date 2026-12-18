@@ -762,7 +762,7 @@ function htmlMonto(ev: Evaluacion, d: DatosPostulacion): string {
         })
         .join('')}</ul>`,
     );
-    partes.push('<p class="bloque__nota">Monto estimado sin promociones. El coach confirma el equipo, la promoción y el monto final.</p>');
+    partes.push('<p class="bloque__nota">Son valores preliminares, sin promociones: tu head coach te confirmará por WhatsApp el equipo y el valor final antes de que pagues.</p>');
   } else {
     const filas = [
       filaMonto('Inscripción', ing.inscripcion, 'Incluye una polera de entrenamiento'),
@@ -771,12 +771,12 @@ function htmlMonto(ev: Evaluacion, d: DatosPostulacion): string {
       ing.cinta > 0 ? filaMonto('Cinta de entrenamiento', ing.cinta) : '',
     ].join('');
     partes.push(
-      `<div class="monto__contenedor"><table class="monto"><caption class="solo-lectores">Monto estimado de ingreso</caption><tbody>${filas}</tbody><tfoot><tr><th scope="row">Total a transferir</th><td>${formatoPeso(ing.total)}</td></tr></tfoot></table></div>`,
+      `<div class="monto__contenedor"><table class="monto"><caption class="solo-lectores">Valores preliminares de ingreso</caption><tbody>${filas}</tbody><tfoot><tr><th scope="row">Total preliminar</th><td>${formatoPeso(ing.total)}</td></tr></tfoot></table></div>`,
     );
     if (ing.mensualidadEnEfectivo) {
       partes.push(`<p>Mensualidad ${esc(datosPagina.programas[ing.programa])}: ${formatoPeso(ing.mensualidad)}. Se paga en efectivo al head coach en la primera clase.</p>`);
     }
-    partes.push('<p class="bloque__nota">Monto estimado sin promociones. El coach confirma equipo, promoción y monto final.</p>');
+    partes.push('<p class="bloque__nota">Son valores preliminares, sin promociones: tu head coach te confirmará por WhatsApp el equipo y el valor final antes de que pagues.</p>');
   }
 
   const vistas = new Set<string>();
@@ -917,7 +917,7 @@ async function pintarResultado(): Promise<void> {
   $('#res-monto').innerHTML = htmlMonto(ev, d);
   const dif = esDiferido(ev);
   $('#res-jornada-titulo').textContent = dif ? 'Inicio' : 'Evaluación';
-  $('#res-monto-titulo').textContent = dif ? 'Mensualidad' : 'Monto estimado de ingreso';
+  $('#res-monto-titulo').textContent = dif ? 'Mensualidad (preliminar)' : 'Valores preliminares';
   const sin = esSinEquipo(ev);
   const sp = dif || sin;
   $('#res-pago-titulo').textContent = sp ? 'Próximos pasos' : 'Pasos a seguir';
@@ -925,7 +925,7 @@ async function pintarResultado(): Promise<void> {
   $('#res-pago-texto').hidden = !sp;
   $('#res-pago-texto').textContent = sin ? 'El head coach te contactará por WhatsApp para orientarte.' : dif ? 'El head coach te avisará por WhatsApp cuando el grupo esté por comenzar.' : '';
   $('#res-codigo-ayuda').textContent = 'Guárdalo: va incluido en el mensaje de WhatsApp al head coach.';
-  $('#res-equipos-nota').textContent = sin ? 'El head coach te orientará para definir el equipo.' : dif ? 'El head coach confirma tu grupo antes del inicio.' : 'Son equipos posibles según la edad y la experiencia. El head coach asigna tu equipo.';
+  $('#res-equipos-nota').textContent = sin ? 'El head coach te orientará para definir el equipo.' : dif ? 'El head coach confirma tu grupo antes del inicio.' : 'Son preliminares, según la edad y la experiencia: tu head coach te confirmará por WhatsApp el equipo al que te presentas.';
   $('#res-confirmar-texto').textContent = sin ? 'Al confirmar guardamos tu preinscripción. El head coach te contactará por WhatsApp para orientarte.' : dif ? 'Al confirmar guardamos tu preinscripción. El head coach te avisará cuando el grupo esté por comenzar.' : 'Al confirmar guardamos tu preinscripción. Después podrás enviar tus datos al head coach por WhatsApp.';
   $('#whatsapp-texto').textContent = sp ? 'Escribir al head coach por WhatsApp' : `Enviar mis datos ${datosPagina.headCoach ? `a ${datosPagina.headCoach}` : 'al head coach'} por WhatsApp`;
 

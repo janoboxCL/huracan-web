@@ -66,12 +66,48 @@ export interface CambiosPostulacion {
 export interface Pago {
   id: string;
   postulacion_id: string;
+  /** Texto para mostrar: el concepto del cobro al que se asignó o «Abono». */
   concepto: string;
   monto: number;
+  /** Fecha del pago (AAAA-MM-DD). */
+  fecha: string;
+  medio: 'transferencia' | 'efectivo' | 'otro';
+  /** Cobro al que se asignó; `null` = abono que se aplica a los cobros en orden. */
+  cobro_id: string | null;
+  nota: string | null;
   comprobante_url: string | null;
   confirmado_por: string | null;
   confirmado_en: string | null;
   creado_en: string;
+}
+
+export interface NuevoPago {
+  postulacion_id: string;
+  monto: number;
+  fecha: string;
+  medio: Pago['medio'];
+  cobro_id: string | null;
+  concepto: string;
+  nota?: string | null;
+}
+
+/** Lo que debe una atleta por un concepto (inscripción, mensualidad, vestimenta…). */
+export interface Cobro {
+  id: string;
+  postulacion_id: string;
+  concepto: string;
+  monto: number;
+  orden: number;
+  creado_en: string;
+}
+
+/** Concepto del catálogo, con su monto por defecto (`null` = depende del equipo o se escribe a mano). */
+export interface Concepto {
+  id: string;
+  nombre: string;
+  monto_defecto: number | null;
+  orden: number;
+  activo: boolean;
 }
 
 /** Ficha de inscripción definitiva: respuestas de la familia y estado del envío del enlace. */

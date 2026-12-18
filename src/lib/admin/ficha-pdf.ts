@@ -114,7 +114,10 @@ export function bloquesFichaPdf({ postulacion: p, pagos, ficha, ahora = new Date
   bloques.push({
     titulo: 'Pagos',
     filas: pagos.length
-      ? pagos.map((x) => ({ etiqueta: x.concepto, texto: `${peso(x.monto)} · ${x.confirmado_en ? `confirmado el ${fechaHora(x.confirmado_en)}` : 'sin confirmar'}` }))
+      ? pagos.map((x) => ({
+          etiqueta: x.cobro_id ? x.concepto : 'Abono',
+          texto: x.fecha ? `${peso(x.monto)} · ${x.fecha.split('-').reverse().join('-')} · ${x.medio === 'efectivo' ? 'efectivo' : x.medio === 'otro' ? 'otro medio' : 'transferencia'}` : `${peso(x.monto)} · ${x.confirmado_en ? `confirmado el ${fechaHora(x.confirmado_en)}` : 'sin confirmar'}`,
+        }))
       : [],
     ...(pagos.length === 0 ? { nota: 'Aún no hay pagos registrados.' } : {}),
   });

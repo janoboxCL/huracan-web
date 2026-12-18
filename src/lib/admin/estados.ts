@@ -9,15 +9,15 @@ export const ETIQUETA_ESTADO: Record<Estado, string> = {
   pago_informado: 'Pago informado',
   pago_confirmado: 'Pago confirmado',
   evaluada: 'Evaluada',
-  /* Flujo simplificado (dic 2026): «asignada» es la atleta inscrita en un equipo; «cancelada», la que no siguió. */
+  /* Flujo simplificado (dic 2026): «asignada» es la atleta inscrita en un equipo; «cancelada», la dada de baja. */
   asignada: 'Inscrita',
-  cancelada: 'No siguió',
+  cancelada: 'Dada de baja',
 };
 
 /* Flujo simplificado (dic 2026): el head coach conversa con la familia por WhatsApp y en el CRM
    marca a la atleta como inscrita (asignada) en un equipo, desde cualquier estado activo. El pago
    se registra aparte. Los estados de pago y evaluación se conservan para quien quiera usarlos.
-   Desde «Inscrita» se puede volver a cualquier estado anterior (corregir o deshacer). «No siguió»
+   Desde «Inscrita» se puede volver a cualquier estado anterior (corregir o deshacer). «Dada de baja»
    (cancelada) se puede marcar desde cualquier estado activo y se reactiva como preinscrita o inscrita. */
 const TRANSICIONES: Record<Estado, readonly Estado[]> = {
   preinscrita: ['pago_informado', 'pago_confirmado', 'asignada', 'cancelada'],

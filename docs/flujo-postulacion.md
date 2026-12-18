@@ -222,3 +222,26 @@ El correo de confirmación trae el mismo botón en un bloque «Próximo paso» y
 - El número de WhatsApp del head coach sigue en el JSON del contenido; la especificación pedía editarlo desde el CRM.
 
 **Filtro por ficha (17 dic 2026).** En `/admin/postulaciones` hay un filtro «Ficha»: completa, incompleta (solo preinscripción), enviada sin completar y sin enviar, con el conteo de cada opción. La tabla suma la columna «Ficha» y el resumen sobre la tabla muestra cuántas fichas completas e incompletas tiene la lista filtrada.
+
+## CRM del head coach y pagos con cobros y abonos (18 dic 2026)
+
+Reemplaza la Bandeja del 15 dic (se eliminó). Decisiones de Jano con Franco:
+
+**Correo y pantalla final.** Equipos y valores se presentan como **preliminares**: «tu head coach te confirmará por WhatsApp el equipo y el valor final antes de que pagues». El bloque «Evaluación» pasó a llamarse «Primer entrenamiento».
+
+**Grilla (inicio del CRM, `/admin/postulaciones`; `/admin` redirige ahí).** Una fila por atleta: nombre y código, fecha de preinscripción destacada (y «Inscrita el…» con la fecha del primer pago), estado, equipo (asignado o «Sugerido: …»), pago («Sin pagos», «Debe $X», «Al día», «A favor $X») y ficha. Filtros: búsqueda, estado, equipo, pago, ficha y orden. Sin botones en las filas: todo se hace en el detalle.
+
+**Detalle de la atleta.** Resumen (estado, fechas, equipo editable, pago, ficha, contacto) y una sola fila de acciones: Registrar pago, Ficha por WhatsApp, Ficha por correo, Editar datos, PDF y Dar de baja (o Reactivar). Debajo: Pagos (cobros, editor de cobros y pagos registrados con «Anular»), Ficha (estado, respuestas, copiar enlace) y Datos de la preinscripción (con notas del coach).
+
+- Registrar el primer pago deja a la atleta **Inscrita** en el equipo elegido y muestra los botones para enviar la ficha si no está completa.
+- «Dar de baja» reemplaza a «Eliminar»: conserva datos y pagos y se puede revertir.
+- Se eliminaron: el panel «Confirmar pago y enviar evaluación», la gestión con selector de estado, el pago en dos pasos (registrar y confirmar), el enlace al comprobante, la promoción validada y la eliminación de inscripciones.
+
+**Modelo de pagos: cobros + abonos con saldo único** (`src/lib/admin/cobros.ts`, con pruebas).
+
+- `cobros`: lo que debe cada atleta. Si no hay guardados, se proponen desde el desglose de la preinscripción del equipo (inscripción, mensualidad, vestimenta cuota 1 y cinta si corresponde) y se guardan al registrar el primer pago. Se editan con «Editar cobros».
+- `conceptos`: catálogo con monto por defecto (página «Conceptos de cobro»), sembrado con los valores del informativo 2027.
+- `pagos`: monto, fecha, medio y nota; opcionalmente asignado a un cobro. Sin asignación es un abono. Reparto: primero los pagos asignados cubren su cobro, lo que sobra y los abonos se aplican a los cobros en orden. Saldo = cobros − pagos; si es negativo, queda a favor.
+- Migración `20261218000001_cobros_y_abonos.sql` (aplicada en producción el 18 dic; solo agrega).
+
+**Pendiente.** Mensualidades recurrentes y vista de pagos para Mónica; corrección de la segunda etapa de la ficha desde el CRM (hoy se reenvía el enlace a la familia).

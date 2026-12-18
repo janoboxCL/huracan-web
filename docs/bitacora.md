@@ -247,3 +247,11 @@ Consolidado al cierre de la etapa 1 (detalle por bloque más abajo):
 - Nuevo: `src/pages/admin/index.astro` (Bandeja), `src/components/admin/bandeja.ts`, `src/lib/admin/bandeja.ts` (con pruebas), `src/lib/servidor/mensaje-head-coach.ts`, migración `20261215000001_flujo_simplificado.sql`. El resumen pasó a `/admin/resumen`.
 - Cambiado: mensaje y botón de WhatsApp de la pantalla final de `/postula`, correo de confirmación (bloque «Próximo paso»), rótulos y transiciones de estados, detalle sin correo automático al cambiar el estado.
 - Probado: `npm test` (194 pruebas), `npx astro check`, `npm run build`; bandeja recorrida en modo demostración con Chrome a 390 y 1280 px (inscribir, deshacer, buscar pegando el mensaje, selección múltiple, cambiar fecha, enviar ficha), sin errores de consola ni desborde horizontal; pantalla final de `/postula` con estado guardado.
+
+## 2026-12-18 · CRM simplificado para el head coach y pagos con cobros y abonos
+
+- Detalle y decisiones: `docs/flujo-postulacion.md`, sección «CRM del head coach y pagos con cobros y abonos».
+- Eliminado: Bandeja (`/admin` redirige a la grilla). `src/lib/admin/bandeja.ts` quedó reducido a `seguimiento.ts`.
+- Nuevo: `src/lib/admin/cobros.ts` (+ pruebas), `src/pages/admin/conceptos.astro`, `src/components/admin/conceptos.ts`, migración `20261218000001_cobros_y_abonos.sql`.
+- Rehecho: grilla (`postulaciones.ts`, `filtros.ts`) y detalle (`detalle.ts`).
+- Probado: `npm test`, `npx astro check`, `npm run build`; recorrido en modo demostración a 390 y 1280 px (registrar abono, pago asignado, editar cobros, cambiar equipo, anular pago, ficha por correo, dar de baja y reactivar, filtros y conceptos), sin errores de consola ni desborde; RLS de `cobros` y `pagos` verificada con un administrador dentro de una transacción revertida.

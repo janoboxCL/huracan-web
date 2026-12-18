@@ -7,7 +7,7 @@ import { leerBanner, leerInscripciones } from './ajustes.ts';
 import { ErrorAdmin, MENSAJE_CONFLICTO, traducirError } from './errores.ts';
 import { ocupacionPorJornada } from './jornadas.ts';
 import type { Repositorio } from './repositorio.ts';
-import type { Administrador, Ajustes, CambiosPostulacion, DatosNuevoUsuario, JornadaAdmin, Ficha, FichaResumen, Pago, Postulacion } from './tipos.ts';
+import type { Administrador, Ajustes, CambiosPostulacion, Cobro, Concepto, DatosNuevoUsuario, JornadaAdmin, Ficha, FichaResumen, Pago, Postulacion } from './tipos.ts';
 
 export const URL_SUPABASE_POR_DEFECTO = 'https://edvvueaduetlruiushvz.supabase.co';
 export const CLAVE_PUBLICABLE_POR_DEFECTO = 'sb_publishable_S7G3potppIsjlbFQ1sZmBw_y4AH2ToG';
@@ -249,6 +249,57 @@ export async function crearRepositorioSupabase(url: string, clave: string): Prom
       const cuerpo = await llamarFuncion<{ enlace?: string; enviado_en?: string }>(db, '/api/admin/ficha', { id: postulacionId, canal });
       if (!cuerpo.enlace || !cuerpo.enviado_en) throw new ErrorAdmin(MENSAJE_GENERICO_FUNCION, 'otro');
       return { enlace: cuerpo.enlace, enviado_en: cuerpo.enviado_en };
+    },
+
+    async registrarPago(pago, usuarioId) {
+      const r = await db
+        .from('pagos')
+        .insert({ ...pago, nota: pago.nota ?? null, confirmado_por: usuarioId, confirmado_en: new Date().toISOString() })
+        .select('*')
+        .single();
+      return comprobar<Pago>(r as never) as Pago;
+    },
+
+    async anularPago(pagoId) {
+      const r = await db.from('pagos').delete().eq('id', pagoId);
+      comprobar(r as never);
+    },
+
+    async listarCobros(postulacionId) {
+      const r = await db.from('cobros').select('*').eq('postulacion_id', postulacionId).order('orden').order('creado_en');
+      return (comprobar(r as never) ?? []) as Cobro[];
+    },
+
+    async listarTodosLosCobros() {
+      const r = await db.from('cobros').select('*').order('orden').limit(10000);
+      return (comprobar(r as never) ?? []) as Cobro[];
+    },
+
+    async guardarCobros(postulacionId, lista) {
+      const actuales = (comprobar(await db.from('cobros').select('id').eq('postulacion_id', postulacionId) as never) ?? []) as { id: string }[];
+      const conservar = new Set(lista.filter((c) => c.id).map((c) => c.id as string));
+      const borrar = actuales.map((c) => c.id).filter((id) => !conservar.has(id));
+      if (borrar.length) comprobar((await db.from('cobros').delete().in('id', borrar)) as never);
+      for (const c of lista.filter((x) => x.id)) {
+        comprobar((await db.from('cobros').update({ concepto: c.concepto, monto: c.monto, orden: c.orden }).eq('id', c.id as string)) as never);
+      }
+      const nuevos = lista.filter((x) => !x.id).map((c) => ({ postulacion_id: postulacionId, concepto: c.concepto, monto: c.monto, orden: c.orden }));
+      if (nuevos.length) comprobar((await db.from('cobros').insert(nuevos)) as never);
+      const r = await db.from('cobros').select('*').eq('postulacion_id', postulacionId).order('orden').order('creado_en');
+      return (comprobar(r as never) ?? []) as Cobro[];
+    },
+
+    async listarConceptos() {
+      const r = await db.from('conceptos').select('id,nombre,monto_defecto,orden,activo').order('orden').order('nombre');
+      return (comprobar(r as never) ?? []) as Concepto[];
+    },
+
+    async guardarConcepto(c) {
+      const fila = { nombre: c.nombre.trim(), monto_defecto: c.monto_defecto, orden: c.orden, activo: c.activo };
+      const r = c.id
+        ? await db.from('conceptos').update(fila).eq('id', c.id).select('id,nombre,monto_defecto,orden,activo').single()
+        : await db.from('conceptos').insert(fila).select('id,nombre,monto_defecto,orden,activo').single();
+      return comprobar<Concepto>(r as never) as Concepto;
     },
 
     async listarTodosLosPagos() {

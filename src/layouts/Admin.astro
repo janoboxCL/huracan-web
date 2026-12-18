@@ -11,7 +11,7 @@ import '../styles/admin.css';
 interface Props {
   titulo: string;
   /** Sección activa de la navegación. */
-  activo?: 'bandeja' | 'resumen' | 'postulaciones' | 'jornadas' | 'reportes' | 'ajustes' | 'usuarios' | 'login';
+  activo?: 'resumen' | 'postulaciones' | 'conceptos' | 'jornadas' | 'reportes' | 'ajustes' | 'usuarios' | 'login';
   /** El login no muestra la navegación ni exige sesión. */
   sinNavegacion?: boolean;
 }
@@ -37,8 +37,8 @@ const datos = {
 };
 
 const enlaces = [
-  { id: 'bandeja', texto: 'Bandeja', href: '/admin' },
   { id: 'postulaciones', texto: 'Postulaciones', href: '/admin/postulaciones' },
+  { id: 'conceptos', texto: 'Conceptos de cobro', href: '/admin/conceptos' },
   { id: 'resumen', texto: 'Resumen', href: '/admin/resumen' },
   { id: 'jornadas', texto: 'Jornadas', href: '/admin/jornadas' },
   { id: 'reportes', texto: 'Reportes', href: '/admin/reportes' },

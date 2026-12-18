@@ -24,7 +24,7 @@ test('flujo simplificado: se inscribe desde cualquier estado activo y se puede d
   assert.equal(transicionValida('preinscrita', 'evaluada'), false);
 });
 
-test('toda postulación activa puede pasar a «No siguió» y se reactiva como preinscrita o inscrita', () => {
+test('toda postulación activa puede pasar a «Dada de baja» y se reactiva como preinscrita o inscrita', () => {
   for (const e of ESTADOS.filter((x) => x !== 'cancelada')) assert.ok(transicionValida(e, 'cancelada'), e);
   assert.deepEqual(transicionesDesde('cancelada'), ['preinscrita', 'asignada']);
   assert.equal(transicionValida('cancelada', 'pago_confirmado'), false);

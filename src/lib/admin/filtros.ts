@@ -1,28 +1,35 @@
-/* Filtros, búsqueda y orden de la lista de postulaciones. Funciones puras (con pruebas). */
+/* Filtros, búsqueda y orden de la grilla de postulaciones. Funciones puras (con pruebas).
+   Desde el 18 dic 2026 la grilla es la pantalla de inicio del CRM: estado, equipo, pago y ficha. */
 
-import type { EstadoFicha } from './bandeja.ts';
+import type { EstadoPago } from './cobros.ts';
 import { esEstado } from './estados.ts';
-import type { Estado, Postulacion, ProgramaClave } from './tipos.ts';
-
-export const SIN_JORNADA = 'sin';
+import type { EstadoFicha } from './seguimiento.ts';
+import type { Estado, Postulacion } from './tipos.ts';
 
 /** Filtro por la ficha (segunda etapa): `incompleta` = solo la preinscripción (enviada o no). */
 export type FiltroFicha = '' | 'completa' | 'incompleta' | 'enviada' | 'sin-enviar';
 const FILTROS_FICHA: readonly FiltroFicha[] = ['completa', 'incompleta', 'enviada', 'sin-enviar'];
 
+export type FiltroPago = '' | EstadoPago;
+const FILTROS_PAGO: readonly FiltroPago[] = ['sin-pagos', 'debe', 'al-dia', 'a-favor'];
+
 export interface Filtros {
   estado: Estado | '';
-  /** Id de jornada, `SIN_JORNADA` (sin jornada de evaluación) o vacío para todas. */
-  jornada: string;
-  programa: ProgramaClave | '';
+  /** Equipo asignado o, si no tiene, el primero sugerido. */
+  equipo: string;
+  pago: FiltroPago;
   ficha: FiltroFicha;
   busqueda: string;
   orden: 'recientes' | 'antiguas';
 }
 
-export const FILTROS_VACIOS: Filtros = { estado: '', jornada: '', programa: '', ficha: '', busqueda: '', orden: 'recientes' };
+export const FILTROS_VACIOS: Filtros = { estado: '', equipo: '', pago: '', ficha: '', busqueda: '', orden: 'recientes' };
 
-const PROGRAMAS = ['recreativo', 'novice', 'prep', 'international'] as const;
+/** Estado de ficha y de pago por id de postulación (los que faltan: «sin enviar» y «sin pagos»). */
+export interface Seguimiento {
+  fichas?: ReadonlyMap<string, EstadoFicha>;
+  pagos?: ReadonlyMap<string, EstadoPago>;
+}
 
 /** Minúsculas, sin tildes y con espacios colapsados: «  Cámila  Rojas » → «camila rojas». */
 export function normalizarTexto(texto: string): string {
@@ -37,13 +44,14 @@ export function normalizarTexto(texto: string): string {
 function coincideBusqueda(p: Postulacion, busqueda: string): boolean {
   const consulta = normalizarTexto(busqueda);
   if (consulta === '') return true;
-  const pajar = normalizarTexto(
-    [p.codigo, p.codigo.replace(/^HUR-/i, ''), p.atleta_nombre, p.atleta_apellido, p.contacto_nombre].join(' '),
-  );
+  const pajar = normalizarTexto([p.codigo, p.codigo.replace(/^HUR-/i, ''), p.atleta_nombre, p.atleta_apellido, p.contacto_nombre].join(' '));
   return consulta.split(' ').every((parte) => pajar.includes(parte));
 }
 
-/** ¿La ficha de la postulación cumple el filtro? Sin registro de ficha cuenta como «sin enviar». */
+/** Equipo que muestra la grilla: el asignado o, si no hay, el primero sugerido. */
+export const equipoDe = (p: Pick<Postulacion, 'equipo_asignado' | 'equipos_sugeridos'>): string | null => p.equipo_asignado ?? p.equipos_sugeridos[0] ?? null;
+
+/** ¿La ficha cumple el filtro? Sin registro de ficha cuenta como «sin enviar». */
 export function cumpleFiltroFicha(estado: EstadoFicha | undefined, filtro: FiltroFicha): boolean {
   const e = estado ?? 'sin-enviar';
   if (filtro === '') return true;
@@ -51,14 +59,12 @@ export function cumpleFiltroFicha(estado: EstadoFicha | undefined, filtro: Filtr
   return e === filtro;
 }
 
-/** `fichas`: estado de la ficha por id de postulación (las que no aparecen cuentan como «sin enviar»). */
-export function filtrarPostulaciones(lista: readonly Postulacion[], f: Filtros, fichas: ReadonlyMap<string, EstadoFicha> = new Map()): Postulacion[] {
+export function filtrarPostulaciones(lista: readonly Postulacion[], f: Filtros, s: Seguimiento = {}): Postulacion[] {
   const resultado = lista.filter((p) => {
-    if (!cumpleFiltroFicha(fichas.get(p.id), f.ficha)) return false;
     if (f.estado !== '' && p.estado !== f.estado) return false;
-    if (f.jornada === SIN_JORNADA && p.jornada_id !== null) return false;
-    if (f.jornada !== '' && f.jornada !== SIN_JORNADA && p.jornada_id !== f.jornada) return false;
-    if (f.programa !== '' && p.programa_sugerido !== f.programa) return false;
+    if (f.equipo !== '' && equipoDe(p) !== f.equipo) return false;
+    if (f.pago !== '' && (s.pagos?.get(p.id) ?? 'sin-pagos') !== f.pago) return false;
+    if (!cumpleFiltroFicha(s.fichas?.get(p.id), f.ficha)) return false;
     return coincideBusqueda(p, f.busqueda);
   });
   const signo = f.orden === 'recientes' ? -1 : 1;
@@ -66,14 +72,7 @@ export function filtrarPostulaciones(lista: readonly Postulacion[], f: Filtros, 
 }
 
 export function contarPorEstado(lista: readonly Postulacion[]): Record<Estado, number> {
-  const cuentas: Record<Estado, number> = {
-    preinscrita: 0,
-    pago_informado: 0,
-    pago_confirmado: 0,
-    evaluada: 0,
-    asignada: 0,
-    cancelada: 0,
-  };
+  const cuentas: Record<Estado, number> = { preinscrita: 0, pago_informado: 0, pago_confirmado: 0, evaluada: 0, asignada: 0, cancelada: 0 };
   for (const p of lista) cuentas[p.estado] += 1;
   return cuentas;
 }
@@ -85,15 +84,26 @@ export function contarPorFicha(lista: readonly Postulacion[], fichas: ReadonlyMa
   return cuentas;
 }
 
+export function contarPorPago(lista: readonly Postulacion[], pagos: ReadonlyMap<string, EstadoPago>): Record<EstadoPago, number> {
+  const cuentas: Record<EstadoPago, number> = { 'sin-pagos': 0, debe: 0, 'al-dia': 0, 'a-favor': 0 };
+  for (const p of lista) cuentas[pagos.get(p.id) ?? 'sin-pagos'] += 1;
+  return cuentas;
+}
+
+/** Equipos presentes en la lista (asignados o primer sugerido), ordenados. */
+export function equiposDeLista(lista: readonly Postulacion[]): string[] {
+  return [...new Set(lista.map(equipoDe).filter((e): e is string => !!e))].sort((a, b) => a.localeCompare(b, 'es'));
+}
+
 /** Lee los filtros de la URL; los valores desconocidos se ignoran. */
 export function filtrosDesdeParametros(parametros: URLSearchParams): Filtros {
   const estado = parametros.get('estado') ?? '';
-  const programa = parametros.get('programa') ?? '';
+  const pago = parametros.get('pago') ?? '';
   const ficha = parametros.get('ficha') ?? '';
   return {
     estado: esEstado(estado) ? estado : '',
-    jornada: parametros.get('jornada') ?? '',
-    programa: (PROGRAMAS as readonly string[]).includes(programa) ? (programa as ProgramaClave) : '',
+    equipo: (parametros.get('equipo') ?? '').slice(0, 80),
+    pago: (FILTROS_PAGO as readonly string[]).includes(pago) ? (pago as FiltroPago) : '',
     ficha: (FILTROS_FICHA as readonly string[]).includes(ficha) ? (ficha as FiltroFicha) : '',
     busqueda: (parametros.get('q') ?? '').slice(0, 80),
     orden: parametros.get('orden') === 'antiguas' ? 'antiguas' : 'recientes',
@@ -104,8 +114,8 @@ export function filtrosDesdeParametros(parametros: URLSearchParams): Filtros {
 export function filtrosAParametros(f: Filtros): URLSearchParams {
   const p = new URLSearchParams();
   if (f.estado) p.set('estado', f.estado);
-  if (f.jornada) p.set('jornada', f.jornada);
-  if (f.programa) p.set('programa', f.programa);
+  if (f.equipo) p.set('equipo', f.equipo);
+  if (f.pago) p.set('pago', f.pago);
   if (f.ficha) p.set('ficha', f.ficha);
   if (f.busqueda.trim()) p.set('q', f.busqueda.trim());
   if (f.orden !== 'recientes') p.set('orden', f.orden);
@@ -113,5 +123,5 @@ export function filtrosAParametros(f: Filtros): URLSearchParams {
 }
 
 export function hayFiltros(f: Filtros): boolean {
-  return f.estado !== '' || f.jornada !== '' || f.programa !== '' || f.ficha !== '' || f.busqueda.trim() !== '';
+  return f.estado !== '' || f.equipo !== '' || f.pago !== '' || f.ficha !== '' || f.busqueda.trim() !== '';
 }

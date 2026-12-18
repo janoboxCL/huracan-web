@@ -1,0 +1,30 @@
+---
+/* Administrador de conceptos de cobro (18 dic 2026): nombres y montos por defecto que se ofrecen
+   al editar los cobros de una atleta. Los cambios se guardan solos. */
+import Admin from '../../layouts/Admin.astro';
+---
+
+<Admin titulo="Conceptos de cobro" activo="conceptos">
+  <div class="adm-aviso adm-aviso--info" data-carga role="status">Verificando sesión…</div>
+
+  <div data-contenido hidden>
+    <div class="adm-titulo-fila">
+      <h1 class="adm-titulo">Conceptos de cobro</h1>
+    </div>
+    <p class="adm-tenue crm-intro">Son los conceptos que aparecen al editar los cobros de una atleta (matrícula, mensualidad, cuotas de vestimenta…). El monto por defecto es una sugerencia: en cada atleta se puede cambiar. Deja el monto vacío si depende del equipo, como la mensualidad. Los cambios se guardan solos.</p>
+    <div class="adm-aviso" data-aviso role="status" aria-live="polite" hidden></div>
+    <div data-lista></div>
+    <form class="adm-tarjeta crm-form" data-nuevo novalidate>
+      <h2 class="adm-h3">Agregar concepto</h2>
+      <div class="crm-form__fila">
+        <div class="adm-campo"><label for="n-nombre">Nombre</label><input id="n-nombre" name="nombre" maxlength="80" required placeholder="Por ejemplo: Ropa de abrigo · cuota 1" /></div>
+        <div class="adm-campo"><label for="n-monto">Monto por defecto (opcional)</label><input id="n-monto" name="monto" type="number" min="0" step="1" inputmode="numeric" /></div>
+      </div>
+      <div class="adm-acciones"><button type="submit" class="adm-btn adm-btn--primario">Agregar</button></div>
+    </form>
+  </div>
+
+  <script>
+    import '../../components/admin/conceptos.ts';
+  </script>
+</Admin>

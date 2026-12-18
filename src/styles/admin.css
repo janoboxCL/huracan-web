@@ -982,183 +982,139 @@ a.adm-codigo {
   font-weight: 700;
 }
 
-/* ── Bandeja del head coach (/admin) ────────────────────────────
-   Mobile first: una tarjeta por atleta con las acciones en la misma fila. Objetivos táctiles
-   de 44 px. La barra de acciones masivas y el aviso con «Deshacer» quedan fijos abajo. */
+/* ── CRM del head coach (18 dic 2026): grilla, detalle de la atleta y conceptos ──
+   Colores sólidos según el estado: pago y ficha usan los mismos tonos que las insignias. */
 
-.bnd {
-  padding-bottom: 7rem; /* espacio para la barra y el aviso fijos */
+.crm-filtros {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.bnd-pestanas {
-  display: flex;
-  gap: var(--esp-2);
-  margin-bottom: var(--esp-3);
-  overflow-x: auto;
-  scrollbar-width: thin;
+.crm-filtros__buscar {
+  grid-column: 1 / -1;
 }
 
-.bnd-pestanas [role='tab'] {
-  flex: none;
-  min-height: 2.75rem;
-  padding: 0.5rem var(--esp-4);
-  background: transparent;
-  border: 1px solid var(--linea);
-  border-radius: 999px;
-  color: var(--texto-2);
-  font-size: var(--t-sm);
+@media (min-width: 64rem) {
+  .crm-filtros {
+    grid-template-columns: 2fr repeat(5, minmax(0, 1fr));
+  }
+
+  .crm-filtros__buscar {
+    grid-column: auto;
+  }
+}
+
+.crm-grilla .crm-nombre {
+  display: block;
+  color: var(--texto);
+  font-size: var(--t-base);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.crm-grilla .crm-nombre:hover,
+.crm-grilla .crm-nombre:focus-visible {
+  text-decoration: underline;
+}
+
+.crm-grilla td > span:not(.adm-insignia),
+.crm-grilla th > span {
+  display: block;
+}
+
+.crm-fecha {
+  color: var(--amarillo);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.crm-fecha-sec {
+  color: var(--estado-ok);
+  font-size: var(--t-xs);
   font-weight: 700;
   white-space: nowrap;
 }
 
-.bnd-pestanas [role='tab'][aria-selected='true'] {
-  background: var(--amarillo);
-  border-color: var(--amarillo);
-  color: var(--negro);
-}
-
-.bnd-herramientas {
-  display: grid;
-  gap: var(--esp-2);
-  margin-bottom: var(--esp-3);
-}
-
-.bnd-herramientas .adm-campo {
-  margin: 0;
-}
-
-.bnd .adm-titulo-fila {
-  margin-bottom: var(--esp-3);
-}
-
-@media (min-width: 40rem) {
-  .bnd-herramientas {
-    grid-template-columns: 2fr 1fr;
-    align-items: end;
-  }
-}
-
-.bnd-seleccion-fila {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--esp-3);
-  margin-bottom: var(--esp-2);
-  padding-left: var(--esp-3);
-}
-
-.bnd-seleccion-fila[hidden] {
-  display: none;
-}
-
-.bnd-casilla {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--esp-2);
-  min-height: 2.75rem;
+.crm-pago,
+.crm-ficha,
+.crm-cobro {
   font-size: var(--t-sm);
-  color: var(--texto-2);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--estado-neutro);
 }
 
-.bnd-casilla input,
-.bnd-item__casilla {
-  width: 1.375rem;
-  height: 1.375rem;
-  accent-color: var(--amarillo);
+.crm-pago--debe,
+.crm-ficha--enviada,
+.crm-cobro--abonado {
+  color: var(--estado-aviso);
 }
 
-.bnd-conteo {
-  margin: 0;
-  font-size: var(--t-sm);
-  color: var(--texto-3);
+.crm-pago--al-dia,
+.crm-pago--a-favor,
+.crm-ficha--completa,
+.crm-cobro--pagado {
+  color: var(--estado-ok);
 }
 
-.bnd-lista {
+/* Detalle */
+
+.crm-cabecera {
   display: grid;
   gap: var(--esp-3);
-  margin: 0;
-  padding: 0;
-}
-
-.bnd-item {
-  display: grid;
-  gap: var(--esp-3);
-  padding: var(--esp-3);
+  margin-bottom: var(--esp-4);
+  padding: var(--esp-4);
   background: var(--superficie-1);
   border: 1px solid var(--linea);
   border-radius: 0.5rem;
 }
 
-.bnd-item--destacado {
-  border-color: var(--amarillo);
-  box-shadow: 0 0 0 1px var(--amarillo);
-}
-
-.bnd-item__cab {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--esp-3);
-}
-
-.bnd-item__casilla {
-  flex: none;
-  margin-top: 0.15rem;
-}
-
-.bnd-item__quien {
-  display: grid;
-  gap: 0.15rem;
-  min-width: 0;
-}
-
-.bnd-item__nombre {
-  font-size: var(--t-md);
-  font-weight: 800;
-  color: var(--texto);
-  text-decoration: none;
-}
-
-.bnd-item__nombre:hover {
-  text-decoration: underline;
-}
-
-.bnd-item__meta {
-  font-size: var(--t-sm);
-  color: var(--texto-3);
-  overflow-wrap: anywhere;
-}
-
-.bnd-item__campos {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--esp-3);
-}
-
-.bnd-item__campo {
-  display: grid;
-  gap: var(--esp-1);
-  min-width: 0;
-}
-
-.bnd-item__rotulo {
-  font-size: var(--t-xs);
-  font-weight: 700;
-  color: var(--texto-3);
-}
-
-.bnd-item__acciones {
+.crm-cabecera__titulo {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--esp-2);
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--esp-3);
 }
 
-.bnd-item__acciones .bnd-select {
-  flex: 1 1 10rem;
+.crm-cabecera__titulo .adm-titulo {
+  margin: 0;
 }
 
-.bnd-select {
+.crm-cabecera__fechas {
+  margin: 0;
+}
+
+.crm-resumen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--esp-3);
+  margin: 0;
+}
+
+.crm-resumen > div {
+  display: grid;
+  align-content: start;
+  gap: var(--esp-1);
+  padding: var(--esp-3);
+  background: var(--superficie-2);
+  border-radius: 0.375rem;
+}
+
+.crm-resumen dt {
+  color: var(--texto-3);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.crm-resumen dd {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+}
+
+.crm-select {
   min-height: 2.75rem;
   width: 100%;
   min-width: 0;
@@ -1171,126 +1127,160 @@ a.adm-codigo {
   color-scheme: dark;
 }
 
-.bnd-ficha {
-  margin-right: auto;
-  font-size: var(--t-xs);
-  font-weight: 700;
-  color: var(--estado-neutro);
+.crm-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
 }
 
-.bnd-ficha--enviada {
-  color: var(--estado-aviso);
+.crm-acciones__separador {
+  flex: 1 1 0;
 }
 
-.bnd-ficha--completa {
-  color: var(--estado-ok);
+.crm-acciones--aviso {
+  display: inline-flex;
+  margin-top: var(--esp-2);
+  gap: var(--esp-2);
 }
 
-.bnd-vacio {
-  padding: var(--esp-5) var(--esp-4);
-  border: 1px dashed var(--linea);
-  border-radius: 0.5rem;
-  color: var(--texto-2);
-  line-height: 1.6;
+.crm-detalle--baja .crm-cabecera {
+  border-color: var(--estado-error);
 }
 
-.bnd-barra {
-  position: fixed;
-  inset: auto 0 0 0;
-  z-index: 20;
+.crm-seccion {
+  margin-bottom: var(--esp-4);
+}
+
+.crm-seccion__cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
+
+.crm-form {
   display: grid;
   gap: var(--esp-2);
-  padding: var(--esp-3) var(--margen) calc(var(--esp-3) + env(safe-area-inset-bottom));
+  margin-bottom: var(--esp-4);
+  padding: var(--esp-4);
   background: var(--superficie-2);
-  border-top: 2px solid var(--amarillo);
+  border: 1px solid var(--amarillo);
+  border-radius: 0.5rem;
 }
 
-.bnd-barra[hidden] {
+.crm-form[hidden] {
   display: none;
 }
 
-.bnd-barra__texto {
-  margin: 0;
-  font-size: var(--t-sm);
-  font-weight: 700;
-}
-
-.bnd-barra__acciones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--esp-2);
-}
-
-.bnd-barra__acciones .bnd-select {
-  flex: 1 1 100%;
+.crm-form__fila {
+  display: grid;
+  gap: 0 var(--esp-3);
 }
 
 @media (min-width: 40rem) {
-  .bnd-barra {
-    grid-template-columns: auto 1fr;
-    align-items: center;
-  }
-
-  .bnd-barra__acciones .bnd-select {
-    flex: 0 1 14rem;
+  .crm-form__fila {
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   }
 }
 
-.bnd-toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(var(--esp-4) + env(safe-area-inset-bottom));
-  z-index: 30;
+.crm-pagos {
+  display: grid;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+}
+
+.crm-pagos li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--esp-3);
-  width: min(36rem, calc(100% - 2 * var(--margen)));
-  padding: var(--esp-3) var(--esp-4);
-  background: var(--blanco);
-  border-left: 6px solid var(--estado-ok);
+  gap: var(--esp-2) var(--esp-3);
+  padding: var(--esp-2) var(--esp-3);
+  background: var(--superficie-2);
   border-radius: 0.375rem;
-  color: var(--negro);
-  font-size: var(--t-sm);
-  font-weight: 600;
-  transform: translateX(-50%);
-  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.5);
 }
 
-.bnd-toast[hidden] {
-  display: none;
+.crm-pagos li > span:nth-child(2) {
+  flex: 1 1 12rem;
 }
 
-.bnd-toast--error {
-  border-left-color: #b42318; /* rojo oscuro: AA sobre blanco */
-}
-
-.bnd-toast span {
-  flex: 1;
-}
-
-.bnd-toast__accion {
-  flex: none;
-  min-height: 2.75rem;
-  padding: 0 var(--esp-3);
-  background: var(--negro);
-  border: 0;
-  border-radius: 0.375rem;
-  color: var(--amarillo);
+.crm-pagos__monto {
   font-weight: 800;
+  color: var(--estado-ok);
 }
 
-.bnd-toast__cerrar {
-  flex: none;
-  min-width: 2.75rem;
+.crm-cobros-editor {
+  display: grid;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+}
+
+.crm-cobro-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5rem auto;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.crm-monto {
+  text-align: right;
+}
+
+.crm-casilla {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
   min-height: 2.75rem;
-  background: transparent;
-  border: 0;
-  color: var(--negro);
-  font-size: 1.5rem;
-  line-height: 1;
 }
 
-/* Con la barra de acciones visible, el aviso sube para no taparla. */
-.bnd-barra:not([hidden]) ~ .bnd-toast {
-  bottom: calc(9rem + env(safe-area-inset-bottom));
+.crm-casilla input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--amarillo);
+}
+
+.crm-notas {
+  display: grid;
+  gap: var(--esp-2);
+  margin-top: var(--esp-4);
+}
+
+.crm-notas textarea {
+  min-height: 5rem;
+  padding: var(--esp-2) var(--esp-3);
+  background: var(--negro);
+  border: 1px solid var(--borde-campo);
+  border-radius: 0.375rem;
+  color: var(--texto);
+  font: inherit;
+}
+
+.crm-notas .adm-btn {
+  justify-self: start;
+}
+
+.crm-datos {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.adm-enlace-boton {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--amarillo);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.crm-intro {
+  max-width: 70ch;
+}
+
+.crm-conceptos input.crm-select {
+  min-width: 12rem;
 }

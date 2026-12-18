@@ -1,61 +1,84 @@
+/* Grilla de postulaciones (inicio del CRM). Solo muestra y filtra: las acciones viven en el detalle. */
+
 import { arrancar, mostrarContenido, mostrarErrorGeneral } from '../../lib/admin/arranque.ts';
+import { fechaPrimerPago, repartosPorPostulacion, textoPago, type EstadoPago, type Reparto } from '../../lib/admin/cobros.ts';
 import { ESTADOS, ETIQUETA_ESTADO } from '../../lib/admin/estados.ts';
-import { estadoFicha, type EstadoFicha } from '../../lib/admin/bandeja.ts';
-import { contarPorFicha, FILTROS_VACIOS, filtrarPostulaciones, filtrosAParametros, filtrosDesdeParametros, hayFiltros, SIN_JORNADA, type Filtros } from '../../lib/admin/filtros.ts';
-import { esc, ETIQUETA_PROGRAMA, fechaDiaMes, nombreAtleta, textoJornada } from '../../lib/admin/formato.ts';
-import { compararJornadas } from '../../lib/admin/jornadas.ts';
-import type { JornadaAdmin, Postulacion } from '../../lib/admin/tipos.ts';
-import { abrirFichaPdf } from './ficha-pdf-accion.ts';
+import {
+  contarPorEstado,
+  contarPorFicha,
+  contarPorPago,
+  equipoDe,
+  equiposDeLista,
+  FILTROS_VACIOS,
+  filtrarPostulaciones,
+  filtrosAParametros,
+  filtrosDesdeParametros,
+  hayFiltros,
+  type Filtros,
+} from '../../lib/admin/filtros.ts';
+import { esc, fechaDiaMes, hoyChile, nombreAtleta } from '../../lib/admin/formato.ts';
+import { diasDesde, estadoFicha, textoAntiguedad, type EstadoFicha } from '../../lib/admin/seguimiento.ts';
+import type { Estado, Pago, Postulacion } from '../../lib/admin/tipos.ts';
+import { nombreCortoEquipo } from '../../lib/postulacion/horarios.ts';
 import { activarPistas, CLAVE_FILTROS, consulta, insignia, opciones } from './ui.ts';
 
 const CORTA_FICHA: Record<EstadoFicha, string> = { completa: 'Completa', enviada: 'Enviada', 'sin-enviar': 'Sin enviar' };
+/* Estados que se ofrecen siempre; los del flujo anterior solo si alguna postulación los tiene. */
+const ESTADOS_PRINCIPALES: readonly Estado[] = ['preinscrita', 'asignada', 'cancelada'];
 
 async function iniciar(): Promise<void> {
   try {
     const ctx = await arrancar();
     let postulaciones: Postulacion[] = [];
-    let jornadas: JornadaAdmin[] = [];
     let fichas = new Map<string, EstadoFicha>();
+    let repartos = new Map<string, Reparto>();
+    let pagosDe = new Map<string, Pago[]>();
 
     const form = consulta<HTMLFormElement>('[data-filtros]');
     const q = consulta<HTMLInputElement>('#f-q');
     const estado = consulta<HTMLSelectElement>('#f-estado');
-    const jornada = consulta<HTMLSelectElement>('#f-jornada');
-    const programa = consulta<HTMLSelectElement>('#f-programa');
-    const orden = consulta<HTMLSelectElement>('#f-orden');
+    const equipo = consulta<HTMLSelectElement>('#f-equipo');
+    const pago = consulta<HTMLSelectElement>('#f-pago');
     const ficha = consulta<HTMLSelectElement>('#f-ficha');
+    const orden = consulta<HTMLSelectElement>('#f-orden');
+
+    const estadosPago = () => new Map<string, EstadoPago>([...repartos].map(([id, r]) => [id, r.estado]));
 
     const leerFiltros = (): Filtros => ({
       busqueda: q.value,
       estado: estado.value as Filtros['estado'],
-      jornada: jornada.value,
-      programa: programa.value as Filtros['programa'],
+      equipo: equipo.value,
+      pago: pago.value as Filtros['pago'],
       ficha: ficha.value as Filtros['ficha'],
       orden: orden.value === 'antiguas' ? 'antiguas' : 'recientes',
     });
 
     const pintarOpciones = (f: Filtros) => {
-      estado.innerHTML = opciones([{ valor: '', texto: 'Todos los estados' }, ...ESTADOS.map((e) => ({ valor: e, texto: ETIQUETA_ESTADO[e] }))], f.estado);
-      jornada.innerHTML = opciones(
+      const ce = contarPorEstado(postulaciones);
+      const estados = ESTADOS.filter((e) => ESTADOS_PRINCIPALES.includes(e) || ce[e] > 0);
+      estado.innerHTML = opciones([{ valor: '', texto: 'Todos' }, ...estados.map((e) => ({ valor: e, texto: `${ETIQUETA_ESTADO[e]} (${ce[e]})` }))], f.estado);
+      const equipos = equiposDeLista(postulaciones);
+      if (f.equipo && !equipos.includes(f.equipo)) equipos.unshift(f.equipo);
+      equipo.innerHTML = opciones([{ valor: '', texto: 'Todos' }, ...equipos.map((e) => ({ valor: e, texto: nombreCortoEquipo(e) }))], f.equipo);
+      const cp = contarPorPago(postulaciones, estadosPago());
+      pago.innerHTML = opciones(
         [
-          { valor: '', texto: 'Todas las jornadas' },
-          { valor: SIN_JORNADA, texto: 'Sin jornada de evaluación' },
-          ...[...jornadas].sort(compararJornadas).map((j) => ({ valor: j.id, texto: textoJornada(j) })),
+          { valor: '', texto: 'Todos' },
+          { valor: 'sin-pagos', texto: `Sin pagos (${cp['sin-pagos']})` },
+          { valor: 'debe', texto: `Con saldo (${cp.debe})` },
+          { valor: 'al-dia', texto: `Al día (${cp['al-dia']})` },
+          { valor: 'a-favor', texto: `Saldo a favor (${cp['a-favor']})` },
         ],
-        f.jornada,
+        f.pago,
       );
-      programa.innerHTML = opciones(
-        [{ valor: '', texto: 'Todos los programas' }, ...Object.entries(ETIQUETA_PROGRAMA).map(([valor, texto]) => ({ valor, texto }))],
-        f.programa,
-      );
-      const c = contarPorFicha(postulaciones, fichas);
+      const cf = contarPorFicha(postulaciones, fichas);
       ficha.innerHTML = opciones(
         [
           { valor: '', texto: 'Todas' },
-          { valor: 'completa', texto: `Completa (${c.completa})` },
-          { valor: 'incompleta', texto: `Incompleta: solo preinscripción (${c.enviada + c['sin-enviar']})` },
-          { valor: 'enviada', texto: `· Enviada, sin completar (${c.enviada})` },
-          { valor: 'sin-enviar', texto: `· Sin enviar (${c['sin-enviar']})` },
+          { valor: 'completa', texto: `Completa (${cf.completa})` },
+          { valor: 'incompleta', texto: `Incompleta (${cf.enviada + cf['sin-enviar']})` },
+          { valor: 'enviada', texto: `· Enviada, sin completar (${cf.enviada})` },
+          { valor: 'sin-enviar', texto: `· Sin enviar (${cf['sin-enviar']})` },
         ],
         f.ficha,
       );
@@ -63,21 +86,22 @@ async function iniciar(): Promise<void> {
       q.value = f.busqueda;
     };
 
-    const textoJornadaDe = (p: Postulacion): string => {
-      if (p.jornada_id) {
-        const j = jornadas.find((x) => x.id === p.jornada_id);
-        return j ? `${fechaDiaMes(`${j.fecha}T12:00:00Z`)} · ${j.inicio}` : p.jornada_id;
-      }
-      if (p.jornada_tipo === 'horario-equipo') return p.equipo_evaluacion ? `Horario de ${p.equipo_evaluacion.replace('Huracán ', '')}` : 'Horario del equipo';
-      return p.jornada_tipo === 'sin-evaluacion' ? 'Sin evaluación' : 'Inicio diferido';
+    const celdaFechas = (p: Postulacion) => {
+      const inscrita = p.estado === 'asignada' ? fechaPrimerPago(pagosDe.get(p.id) ?? []) : null;
+      return `<span class="crm-fecha">${esc(fechaDiaMes(p.creado_en))}</span><span class="adm-tenue">${textoAntiguedad(diasDesde(p.creado_en, hoyChile()))}</span>${
+        inscrita ? `<span class="crm-fecha-sec">Inscrita el ${esc(fechaDiaMes(`${inscrita}T12:00:00Z`))}</span>` : ''
+      }`;
     };
 
-    /** «· Fichas: 75 completas y 35 incompletas (11 enviadas sin completar, 24 sin enviar)», sobre la lista filtrada. */
-    const resumenFichas = (lista: readonly Postulacion[]): string => {
-      if (lista.length === 0) return '';
-      const c = contarPorFicha(lista, fichas);
-      const incompletas = c.enviada + c['sin-enviar'];
-      return ` · Fichas: ${c.completa} ${c.completa === 1 ? 'completa' : 'completas'} y ${incompletas} ${incompletas === 1 ? 'incompleta' : 'incompletas'} (${c.enviada} enviadas sin completar, ${c['sin-enviar']} sin enviar)`;
+    const celdaEquipo = (p: Postulacion) => {
+      if (p.equipo_asignado) return esc(nombreCortoEquipo(p.equipo_asignado));
+      const e = equipoDe(p);
+      return e ? `<span class="adm-tenue">Sugerido: ${esc(nombreCortoEquipo(e))}</span>` : '<span class="adm-tenue">Sin equipo</span>';
+    };
+
+    const celdaPago = (p: Postulacion) => {
+      const r = repartos.get(p.id);
+      return r ? `<span class="crm-pago crm-pago--${r.estado}">${esc(textoPago(r))}</span>` : '';
     };
 
     const pintar = () => {
@@ -88,14 +112,16 @@ async function iniciar(): Promise<void> {
       try {
         sessionStorage.setItem(CLAVE_FILTROS, url.search);
       } catch {
-        /* sin almacenamiento: «Volver» llevará a la lista sin filtros */
+        /* sin almacenamiento: «Volver» llevará a la grilla sin filtros */
       }
 
-      const lista = filtrarPostulaciones(postulaciones, f, fichas);
+      const lista = filtrarPostulaciones(postulaciones, f, { fichas, pagos: estadosPago() });
+      const cf = contarPorFicha(lista, fichas);
+      const inscritas = lista.filter((p) => p.estado === 'asignada').length;
       consulta('[data-conteo]').textContent =
         postulaciones.length === 0
           ? ''
-          : `${lista.length} de ${postulaciones.length} ${postulaciones.length === 1 ? 'postulación' : 'postulaciones'}${resumenFichas(lista)}`;
+          : `${lista.length} de ${postulaciones.length} · ${inscritas} ${inscritas === 1 ? 'inscrita' : 'inscritas'} · fichas completas: ${cf.completa} de ${lista.length}`;
       consulta<HTMLButtonElement>('[data-limpiar]').hidden = !hayFiltros(f);
 
       const cont = consulta('[data-lista]');
@@ -107,42 +133,37 @@ async function iniciar(): Promise<void> {
         cont.innerHTML = '<p class="adm-vacio">Ninguna postulación coincide con los filtros. Prueba quitar alguno o limpiar la búsqueda.</p>';
         return;
       }
-      cont.innerHTML = `<div class="adm-tabla-contenedor" tabindex="0" role="region" aria-label="Lista de postulaciones"><table class="adm-tabla">
-        <thead><tr><th scope="col">Código</th><th scope="col">Atleta</th><th scope="col" class="adm-col-media">Programa</th><th scope="col" class="adm-col-media">Jornada</th><th scope="col">Estado</th><th scope="col">Ficha</th><th scope="col" class="adm-col-media">Fecha</th><th scope="col"><span class="solo-lectores">Ficha en PDF</span></th></tr></thead>
+      cont.innerHTML = `<div class="adm-tabla-contenedor" tabindex="0" role="region" aria-label="Lista de postulaciones"><table class="adm-tabla crm-grilla">
+        <thead><tr><th scope="col">Atleta</th><th scope="col">Preinscripción</th><th scope="col">Estado</th><th scope="col" class="adm-col-media">Equipo</th><th scope="col">Pago</th><th scope="col">Ficha</th></tr></thead>
         <tbody>${lista
-          .map(
-            (p) => `<tr>
-          <th scope="row"><a class="adm-codigo" href="/admin/postulaciones/ver?codigo=${encodeURIComponent(p.codigo)}">${esc(p.codigo)}</a></th>
-          <td><span class="adm-nombre">${esc(nombreAtleta(p))}</span><span class="adm-tenue">${p.edad_2027} años en 2027 · ${esc(p.contacto_nombre)}</span></td>
-          <td class="adm-col-media">${p.programa_sugerido ? esc(ETIQUETA_PROGRAMA[p.programa_sugerido]) : '<span class="adm-tenue">Sin programa</span>'}</td>
-          <td class="adm-col-media">${esc(textoJornadaDe(p))}</td>
+          .map((p) => {
+            const ef = fichas.get(p.id) ?? 'sin-enviar';
+            return `<tr>
+          <th scope="row"><a class="crm-nombre" href="/admin/postulaciones/ver?codigo=${encodeURIComponent(p.codigo)}">${esc(nombreAtleta(p))}</a><span class="adm-tenue"><span class="adm-codigo">${esc(p.codigo)}</span> · ${esc(p.contacto_nombre)}</span></th>
+          <td>${celdaFechas(p)}</td>
           <td>${insignia(p.estado)}</td>
-          <td><span class="bnd-ficha bnd-ficha--${fichas.get(p.id) ?? 'sin-enviar'}">${CORTA_FICHA[fichas.get(p.id) ?? 'sin-enviar']}</span></td>
-          <td class="adm-col-media">${esc(fechaDiaMes(p.creado_en))}</td>
-          <td><button type="button" class="adm-btn adm-btn--chico" data-ver-ficha="${esc(p.id)}" aria-label="Ver ficha en PDF de ${esc(nombreAtleta(p))}">Ver ficha</button></td>
-        </tr>`,
-          )
+          <td class="adm-col-media">${celdaEquipo(p)}</td>
+          <td>${celdaPago(p)}</td>
+          <td><span class="crm-ficha crm-ficha--${ef}">${CORTA_FICHA[ef]}</span></td>
+        </tr>`;
+          })
           .join('')}</tbody></table></div>`;
       activarPistas(cont);
     };
 
     const cargar = async () => {
-      const [ps, js, fs] = await Promise.all([ctx.repo.listarPostulaciones(), ctx.repo.listarJornadas(), ctx.repo.listarFichasResumen()]);
+      const [ps, fs, cobros, pagos] = await Promise.all([ctx.repo.listarPostulaciones(), ctx.repo.listarFichasResumen(), ctx.repo.listarTodosLosCobros(), ctx.repo.listarTodosLosPagos()]);
       postulaciones = ps;
-      jornadas = js;
       fichas = new Map(fs.map((x) => [x.postulacion_id, estadoFicha(x)]));
-      pintarOpciones(filtrosDesdeParametros(new URLSearchParams(location.search)));
-      pintar();
+      repartos = repartosPorPostulacion(ps, cobros, pagos);
+      pagosDe = new Map();
+      for (const x of pagos) pagosDe.set(x.postulacion_id, [...(pagosDe.get(x.postulacion_id) ?? []), x]);
     };
 
     await cargar();
+    pintarOpciones(filtrosDesdeParametros(new URLSearchParams(location.search)));
+    pintar();
     mostrarContenido();
-
-    consulta('[data-lista]').addEventListener('click', (e) => {
-      const boton = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-ver-ficha]');
-      const p = boton ? postulaciones.find((x) => x.id === boton.dataset['verFicha']) : undefined;
-      if (boton && p) void abrirFichaPdf(ctx.repo, p, boton, consulta('[data-aviso-lista]'));
-    });
 
     form.addEventListener('input', pintar);
     form.addEventListener('change', pintar);

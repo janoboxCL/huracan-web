@@ -88,7 +88,10 @@ test('correo HTML: código y montos aparecen, sin scripts ni recursos externos',
   const c = correoDe({ edad: 10, genero: 'dama', experiencia: 'ninguna' }, 'Banco Prueba\nCuenta 123');
   assert.ok(c.html.includes('HUR-ABC234'));
   for (const monto of c.texto.match(/\$\d{1,3}(\.\d{3})+/g) ?? []) assert.ok(c.html.includes(monto), monto);
-  assert.ok(c.html.includes('Total a transferir (estimado)'));
+  assert.ok(c.html.includes('Total preliminar de ingreso'));
+  assert.ok(c.html.includes('Valores preliminares') && c.html.includes('Equipos sugeridos (preliminares)'));
+  assert.match(c.texto, /tu head coach te confirmará por WhatsApp el equipo y el valor final/);
+  assert.match(c.texto, /Equipos sugeridos \(preliminares\):/);
   assert.ok(c.html.includes('Banco Prueba<br>Cuenta 123'));
   assert.ok(c.html.includes('#FFF30B') && c.html.includes('#0A0A0A') && c.html.includes('HURACÁN ALL STARS') && c.html.includes('The power from the wind'));
   assert.ok(!/<script/i.test(c.html));

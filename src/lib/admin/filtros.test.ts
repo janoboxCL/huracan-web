@@ -1,7 +1,7 @@
 /* Pruebas de filtros, búsqueda y orden de la lista de postulaciones (`npm test`). */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contarPorEstado, contarPorFicha, FILTROS_VACIOS, filtrarPostulaciones, filtrosAParametros, filtrosDesdeParametros, hayFiltros, normalizarTexto, SIN_JORNADA } from './filtros.ts';
+import { contarPorEstado, contarPorFicha, contarPorPago, equipoDe, equiposDeLista, FILTROS_VACIOS, filtrarPostulaciones, filtrosAParametros, filtrosDesdeParametros, hayFiltros, normalizarTexto } from './filtros.ts';
 import type { Postulacion } from './tipos.ts';
 
 function post(parcial: Partial<Postulacion>): Postulacion {
@@ -17,8 +17,8 @@ function post(parcial: Partial<Postulacion>): Postulacion {
 }
 
 const lista = [
-  post({ id: '1', codigo: 'HUR-K7P2XA', atleta_nombre: 'María José', atleta_apellido: 'Núñez', creado_en: '2026-11-20T10:00:00Z' }),
-  post({ id: '2', codigo: 'HUR-B3C4DE', atleta_nombre: 'Tomás', atleta_apellido: 'Soto', estado: 'pago_informado', programa_sugerido: 'prep', jornada_id: '2026-12-04-1800', creado_en: '2026-11-22T10:00:00Z' }),
+  post({ id: '1', codigo: 'HUR-K7P2XA', atleta_nombre: 'María José', atleta_apellido: 'Núñez', equipos_sugeridos: ['Huracán Xplotion', 'Huracán Blackout'], creado_en: '2026-11-20T10:00:00Z' }),
+  post({ id: '2', codigo: 'HUR-B3C4DE', atleta_nombre: 'Tomás', atleta_apellido: 'Soto', estado: 'pago_informado', programa_sugerido: 'prep', jornada_id: '2026-12-04-1800', equipos_sugeridos: ['Huracán Xplotion'], equipo_asignado: 'Huracán Blackout', creado_en: '2026-11-22T10:00:00Z' }),
   post({ id: '3', codigo: 'HUR-Z9Y8WV', atleta_nombre: 'Antonia', atleta_apellido: 'Rojas', estado: 'cancelada', programa_sugerido: 'recreativo', jornada_id: null, jornada_tipo: 'sin-evaluacion', creado_en: '2026-11-24T10:00:00Z' }),
 ];
 
@@ -32,15 +32,23 @@ test('el orden «antiguas» invierte el resultado', () => {
   assert.deepEqual(ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, orden: 'antiguas' })), ['1', '2', '3']);
 });
 
-test('filtra por estado, programa y jornada', () => {
+test('filtra por estado y por equipo (asignado o, si no hay, el primero sugerido)', () => {
   assert.deepEqual(ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, estado: 'pago_informado' })), ['2']);
-  assert.deepEqual(ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, programa: 'recreativo' })), ['3']);
-  assert.deepEqual(ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, jornada: '2026-12-04-1800' })), ['2']);
-  assert.deepEqual(ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, jornada: SIN_JORNADA })), ['3']);
+  assert.deepEqual(ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, equipo: 'Huracán Xplotion' })), ['1']);
+  assert.deepEqual(ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, equipo: 'Huracán Blackout' })), ['2']);
+  assert.equal(equipoDe(lista[2]!), null);
+  assert.deepEqual(equiposDeLista(lista), ['Huracán Blackout', 'Huracán Xplotion']);
+});
+
+test('filtra por estado de pago (sin dato = sin pagos)', () => {
+  const pagos = new Map([['1', 'debe' as const], ['2', 'al-dia' as const]]);
+  assert.deepEqual(ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, pago: 'debe' }, { pagos })), ['1']);
+  assert.deepEqual(ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, pago: 'sin-pagos' }, { pagos })), ['3']);
+  assert.deepEqual(contarPorPago(lista, pagos), { 'sin-pagos': 1, debe: 1, 'al-dia': 1, 'a-favor': 0 });
 });
 
 test('los filtros se combinan', () => {
-  assert.deepEqual(ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, estado: 'cancelada', programa: 'prep' })), []);
+  assert.deepEqual(ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, estado: 'cancelada', equipo: 'Huracán Xplotion' })), []);
 });
 
 test('la búsqueda ignora tildes y mayúsculas y acepta nombre y apellido en cualquier orden', () => {
@@ -70,11 +78,11 @@ test('contarPorEstado cuenta los seis estados', () => {
 });
 
 test('los filtros viajan por la URL y se ignoran los valores desconocidos', () => {
-  const f = { estado: 'evaluada' as const, jornada: SIN_JORNADA, programa: 'prep' as const, ficha: '' as const, busqueda: ' ana ', orden: 'antiguas' as const };
+  const f = { estado: 'asignada' as const, equipo: 'Huracán Xplotion', pago: 'debe' as const, ficha: 'completa' as const, busqueda: ' ana ', orden: 'antiguas' as const };
   const url = filtrosAParametros(f);
-  assert.equal(url.toString(), 'estado=evaluada&jornada=sin&programa=prep&q=ana&orden=antiguas');
+  assert.equal(url.toString(), 'estado=asignada&equipo=Hurac%C3%A1n+Xplotion&pago=debe&ficha=completa&q=ana&orden=antiguas');
   assert.deepEqual(filtrosDesdeParametros(url), { ...f, busqueda: 'ana' });
-  assert.deepEqual(filtrosDesdeParametros(new URLSearchParams('estado=inventado&programa=x&orden=y')), FILTROS_VACIOS);
+  assert.deepEqual(filtrosDesdeParametros(new URLSearchParams('estado=inventado&pago=x&ficha=y&orden=z')), FILTROS_VACIOS);
   assert.equal(filtrosAParametros(FILTROS_VACIOS).toString(), '');
 });
 
@@ -90,7 +98,7 @@ test('filtro por ficha: completa, incompleta (solo primera etapa), enviada sin c
     ['1', 'completa' as const],
     ['2', 'enviada' as const],
   ]);
-  const de = (ficha: typeof FILTROS_VACIOS.ficha) => ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, ficha, orden: 'antiguas' }, fichas)).sort();
+  const de = (ficha: typeof FILTROS_VACIOS.ficha) => ids(filtrarPostulaciones(lista, { ...FILTROS_VACIOS, ficha, orden: 'antiguas' }, { fichas })).sort();
   assert.deepEqual(de('completa'), ['1']);
   assert.deepEqual(de('incompleta'), ['2', '3']);
   assert.deepEqual(de('enviada'), ['2']);

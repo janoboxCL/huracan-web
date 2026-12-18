@@ -14,7 +14,7 @@ const base = {
 } as const;
 
 const post = (extra: Partial<Postulacion>): Postulacion => ({ ...base, id: 'x', codigo: 'HUR-AAAAAA', estado: 'preinscrita', atleta_nombre: 'Ana', atleta_apellido: 'Pérez', ...extra }) as Postulacion;
-const pago = (extra: Partial<Pago>): Pago => ({ id: 'p', postulacion_id: 'a', concepto: 'Inscripción', monto: 30000, comprobante_url: null, confirmado_por: null, confirmado_en: null, creado_en: '2026-11-26T13:00:00Z', ...extra });
+const pago = (extra: Partial<Pago>): Pago => ({ id: 'p', postulacion_id: 'a', concepto: 'Inscripción', monto: 30000, fecha: '2026-11-26', medio: 'transferencia', cobro_id: null, nota: null, comprobante_url: null, confirmado_por: null, confirmado_en: null, creado_en: '2026-11-26T13:00:00Z', ...extra });
 const jornada: JornadaAdmin = { id: 'j1', fecha: '2026-12-04', inicio: '18:00', fin: '20:00', grupo: 'open', cupos: 10, abierta: true };
 
 const datos: DatosReporte = {

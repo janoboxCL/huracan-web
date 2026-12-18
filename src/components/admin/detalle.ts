@@ -1,50 +1,32 @@
+/* Detalle de una atleta (rediseño del 18 dic 2026, acordado con el head coach).
+
+   Arriba, un resumen con lo esencial (estado, fechas, equipo, pago, ficha y contacto) y una sola fila
+   de acciones: registrar pago, enviar la ficha por WhatsApp o correo, editar datos, PDF y dar de baja.
+   Debajo, las secciones de pagos (cobros y abonos), ficha y datos de la preinscripción.
+
+   · Registrar el primer pago deja a la atleta «Inscrita» en su equipo y ofrece enviar la ficha.
+   · Los pagos se anotan ya confirmados: monto, fecha y medio. Sin asignación son abonos y se
+     aplican a los cobros en orden (src/lib/admin/cobros.ts). */
+
 import { arrancar, mostrarContenido, mostrarErrorGeneral, type Contexto } from '../../lib/admin/arranque.ts';
-import { edadTemporada } from '../../lib/postulacion/formulario.ts';
-import { EDAD_MIN_INGRESO } from '../../lib/postulacion/reglas.ts';
+import { cobrosDesdeDesglose, cobrosEfectivos, ETIQUETA_MEDIO, fechaPrimerPago, leerDesglose, montoSugerido, repartir, textoPago, type Reparto } from '../../lib/admin/cobros.ts';
 import { ErrorAdmin } from '../../lib/admin/errores.ts';
-import { ESTADOS, estadoTrasConfirmarPago, ETIQUETA_ESTADO, planearGestion, transicionesDesde } from '../../lib/admin/estados.ts';
 import { filtrosAParametros, filtrosDesdeParametros } from '../../lib/admin/filtros.ts';
-import {
-  enlaceWhatsappApoderado,
-  esc,
-  ETIQUETA_PARENTESCO,
-  ETIQUETA_POSICION,
-  ETIQUETA_PROGRAMA,
-  ETIQUETA_PROMOCION_DECLARADA,
-  ETIQUETA_TIPO_JORNADA,
-  ETIQUETA_TIPO_POSTULACION,
-  fechaHora,
-  nombreAtleta,
-  peso,
-  telefonoLegible,
-  textoJornada,
-} from '../../lib/admin/formato.ts';
+import { esc, ETIQUETA_PARENTESCO, ETIQUETA_POSICION, fechaDiaMes, fechaHora, hoyChile, nombreAtleta, peso, telefonoLegible } from '../../lib/admin/formato.ts';
+import { diasDesde, estadoFicha, ETIQUETA_FICHA, mensajeFicha, telefonoWhatsapp, textoAntiguedad, textoExperienciaAdmin } from '../../lib/admin/seguimiento.ts';
+import type { Cobro, Concepto, Ficha, Pago, Postulacion } from '../../lib/admin/tipos.ts';
 import type { Datos } from '../../lib/ficha/esquema.ts';
 import { respuestasPorSeccion } from '../../lib/ficha/vista.ts';
-import { hoyEnChile, opcionesHorarioEvaluacion } from '../../lib/postulacion/horario-evaluacion.ts';
-import type { Postulante } from '../../lib/postulacion/reglas.ts';
-import type { CambiosPostulacion, Estado, Ficha, JornadaAdmin, Pago, Postulacion } from '../../lib/admin/tipos.ts';
+import { edadTemporada } from '../../lib/postulacion/formulario.ts';
+import { nombreCortoEquipo } from '../../lib/postulacion/horarios.ts';
+import { EDAD_MIN_INGRESO } from '../../lib/postulacion/reglas.ts';
 import { abrirFichaPdf } from './ficha-pdf-accion.ts';
-import { activarPistas, avisar, CLAVE_FILTROS, consulta, enfocarAviso, insignia, ocupar } from './ui.ts';
+import { activarPistas, avisar, CLAVE_FILTROS, consulta, insignia, ocupar } from './ui.ts';
 
-interface FilaDesglose {
-  equipo: string;
-  programa: string;
-  inscripcion: number;
-  mensualidad: number;
-  ropaPrimeraCuota: number;
-  cinta: number;
-  total: number;
-  mensualidadEnEfectivo: boolean;
-  promo: { nombre: string; mensualidad: number } | null;
-}
+const ABONO = '';
+const dato = (titulo: string, valor: string) => `<div><dt>${esc(titulo)}</dt><dd>${valor}</dd></div>`;
 
-function leerDesglose(d: unknown): FilaDesglose[] {
-  if (!Array.isArray(d)) return [];
-  return d.filter((f): f is FilaDesglose => typeof f === 'object' && f !== null && typeof (f as FilaDesglose).total === 'number');
-}
-
-/** Filtros de la lista que la persona tenía al abrir la ficha (normalizados). */
+/** Filtros de la grilla que la persona tenía al abrir el detalle (normalizados). */
 function leerFiltrosGuardados(): string {
   try {
     const guardado = sessionStorage.getItem(CLAVE_FILTROS);
@@ -56,26 +38,23 @@ function leerFiltrosGuardados(): string {
   }
 }
 
-const dato = (titulo: string, valor: string) => `<div><dt>${esc(titulo)}</dt><dd>${valor}</dd></div>`;
-/* Solo se enlaza una dirección https://; cualquier otra cosa (javascript:, data:, http:) se muestra como texto. */
-function comprobante(url: string | null): string {
-  if (!url) return '';
-  if (/^https:\/\//i.test(url)) return `<a class="adm-tenue" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ver comprobante<span class="solo-lectores"> (se abre en otra pestaña)</span></a>`;
-  return '<span class="adm-tenue">Comprobante con una dirección no segura: no se enlaza.</span>';
-}
-
-const si = (v: boolean) => (v ? 'Sí' : 'No');
-
 async function iniciar(): Promise<void> {
   const codigo = new URLSearchParams(location.search).get('codigo')?.trim() ?? '';
   try {
     const ctx = await arrancar();
     mostrarContenido();
+    const volver = document.querySelector<HTMLAnchorElement>('[data-volver]');
+    if (volver) volver.href = `/admin/postulaciones${leerFiltrosGuardados()}`;
     if (!codigo) return noEncontrada('Falta el código de la postulación en la dirección.');
     const p = await ctx.repo.obtenerPostulacion(codigo);
     if (!p) return noEncontrada(`No existe una postulación con el código «${codigo}». Revisa el código o vuelve a la lista.`);
-    const [pagos, jornadas, ficha] = await Promise.all([ctx.repo.listarPagos(p.id), ctx.repo.listarJornadas(), ctx.repo.leerFicha(p.id).catch(() => null)]);
-    new Detalle(ctx, p, pagos, jornadas, ficha).pintar();
+    const [pagos, cobros, ficha, conceptos] = await Promise.all([
+      ctx.repo.listarPagos(p.id),
+      ctx.repo.listarCobros(p.id),
+      ctx.repo.leerFicha(p.id).catch(() => null),
+      ctx.repo.listarConceptos().catch(() => [] as Concepto[]),
+    ]);
+    new Detalle(ctx, p, pagos, cobros, ficha, conceptos).pintar();
     document.title = `${nombreAtleta(p)} · Postulación · Administración`;
   } catch (e) {
     mostrarErrorGeneral(e, () => location.reload());
@@ -90,224 +69,194 @@ function noEncontrada(mensaje: string): void {
 
 class Detalle {
   private raiz = consulta<HTMLElement>('[data-detalle]');
-  /** Se activa tras confirmar que se descartan los cambios, para no preguntar dos veces. */
-  private saliendo = false;
 
   constructor(
     private ctx: Contexto,
     private p: Postulacion,
     private pagos: Pago[],
-    private jornadas: JornadaAdmin[],
+    private cobros: Cobro[],
     private ficha: Ficha | null,
+    private conceptos: Concepto[],
   ) {}
 
-  private get jornada(): JornadaAdmin | undefined {
-    return this.jornadas.find((j) => j.id === this.p.jornada_id);
+  /* ── Cálculos ─────────────────────────────────────────────── */
+
+  private get equipoBase(): string | null {
+    return this.p.equipo_asignado ?? this.p.equipos_sugeridos[0] ?? null;
   }
 
-  private textoJornada(): string {
-    const j = this.jornada;
-    if (j) return textoJornada(j);
-    if (this.p.jornada_id) return this.p.jornada_id;
-    if (this.p.jornada_tipo === 'horario-equipo' && this.p.equipo_evaluacion) return `Horario habitual de ${this.p.equipo_evaluacion.replace('Huracán ', '')}`;
-    if (this.p.jornada_tipo === 'horario-equipo' && !this.p.equipo_evaluacion) return 'Horario por confirmar con el coach';
-    return ETIQUETA_TIPO_JORNADA[this.p.jornada_tipo];
+  private efectivos(): { cobros: Cobro[]; propuestos: boolean } {
+    return cobrosEfectivos(this.cobros, this.p.desglose, this.equipoBase, this.p.id);
   }
+
+  private reparto(): Reparto {
+    return repartir(this.efectivos().cobros, this.pagos);
+  }
+
+  private puedeEditar(): boolean {
+    return !!this.ctx.repo.editarDatosPostulacion && this.ctx.admin.rol !== 'coach';
+  }
+
+  private get baja(): boolean {
+    return this.p.estado === 'cancelada';
+  }
+
+  private get inscrita(): boolean {
+    return this.p.estado === 'asignada';
+  }
+
+  /* ── Pintado ──────────────────────────────────────────────── */
 
   pintar(): void {
     const { p } = this;
-    const nombres = this.ctx.datos.habilidades;
-    const desglose = leerDesglose(p.desglose);
-    const jornadaTxt = this.jornada || p.jornada_id ? this.textoJornada() : null;
-    const wa = enlaceWhatsappApoderado(p, jornadaTxt);
-    const menor = p.contacto_parentesco !== 'propio';
-
-    const habilidades =
-      p.habilidades.length === 0
-        ? '<span class="adm-tenue">Ninguna declarada</span>'
-        : `<ul class="adm-lista-puntos">${p.habilidades.map((h) => `<li>${esc(nombres[h] ?? h)}</li>`).join('')}</ul>`;
-
     this.raiz.innerHTML = `
-      <header class="adm-ficha-cabecera">
-        <div>
-          <p class="adm-codigo adm-codigo--grande">${esc(p.codigo)}</p>
-          <h1 class="adm-titulo">${esc(nombreAtleta(p))}</h1>
-          <p class="adm-tenue">Preinscrita el ${esc(fechaHora(p.creado_en))} · actualizada el <span data-actualizada>${esc(fechaHora(p.actualizado_en))}</span></p>
+      <header class="crm-cabecera" data-cabecera></header>
+      <div class="adm-aviso" data-aviso role="status" aria-live="polite" tabindex="-1" hidden></div>
+
+      <section class="adm-tarjeta crm-seccion" id="pagos" aria-labelledby="t-pagos">
+        <div class="crm-seccion__cab">
+          <h2 id="t-pagos" class="adm-h2">Pagos</h2>
+          <button type="button" class="adm-btn adm-btn--chico" data-editar-cobros>Editar cobros</button>
         </div>
-        <div data-insignia>${insignia(p.estado)}</div>
-        <nav class="adm-saltos" aria-label="Ir a una sección de la ficha">
-          <a class="adm-btn adm-btn--chico" href="#d-gestion">Ir a gestión</a>
-          <a class="adm-btn adm-btn--chico" href="#d-pagos">Ir a pagos</a>
-          <a class="adm-btn adm-btn--chico" href="#d-evaluacion">Ir a evaluación</a>
-          <a class="adm-btn adm-btn--chico" href="#d-ficha">Ir a ficha</a>
-        </nav>
-        <div class="adm-ficha-cabecera__acciones">
-          <button type="button" class="adm-btn" data-ficha-pdf>Ver ficha en PDF</button>
-        </div>
-        <div class="adm-aviso" data-aviso-pdf role="status" aria-live="polite" hidden></div>
-      </header>
+        <form class="crm-form" data-form-pago hidden novalidate></form>
+        <div data-cobros></div>
+        <div data-editor-cobros hidden></div>
+        <h3 class="adm-h3">Pagos registrados</h3>
+        <div data-pagos></div>
+      </section>
 
-      <div class="adm-ficha">
-        <div class="adm-ficha__columna">
-          <section class="adm-tarjeta" aria-labelledby="d-atleta">
-            <h2 id="d-atleta" class="adm-h2">Atleta</h2>
-            <dl class="adm-datos">
-              ${dato('Edad en 2027', `${p.edad_2027} años`)}
-              ${dato('Fecha de nacimiento', esc(p.fecha_nacimiento.split('-').reverse().join('-')))}
-              ${dato('Sexo', p.sexo === 'dama' ? 'Dama' : p.sexo === 'varon' ? 'Varón' : 'Otro')}
-              ${dato('Comuna', esc(p.comuna))}
-              ${dato('Atleta antiguo de Huracán', si(p.es_antiguo))}
-              ${dato('Experiencia', p.experiencia === 'con' ? 'Con experiencia (Prep)' : p.experiencia === 'basica' ? 'Experiencia muy básica (Novice)' : 'Sin experiencia (Novice)')}
-              ${p.experiencia === 'con' ? dato('Club anterior', esc(p.club_anterior || 'No indicó')) : ''}
-              ${p.experiencia === 'con' && p.anios_experiencia !== null ? dato('Años de experiencia', String(p.anios_experiencia)) : ''}
-              ${p.posicion ? dato('Posición', esc(ETIQUETA_POSICION[p.posicion] ?? p.posicion)) : ''}
-              ${dato('Tipo de postulación', esc(ETIQUETA_TIPO_POSTULACION[p.tipo_postulacion]))}
-              ${p.modalidad_deseada ? dato('Modalidad elegida', esc(ETIQUETA_PROGRAMA[p.modalidad_deseada])) : ''}
-              ${p.equipo_interes ? dato('Equipo de interés', esc(p.equipo_interes)) : ''}
-              ${dato('Habilidades declaradas', habilidades)}
-            </dl>
-          </section>
+      <section class="adm-tarjeta crm-seccion" id="ficha" aria-labelledby="t-ficha">
+        <h2 id="t-ficha" class="adm-h2">Ficha de inscripción</h2>
+        <div data-ficha></div>
+      </section>
 
-          <section class="adm-tarjeta" aria-labelledby="d-contacto">
-            <h2 id="d-contacto" class="adm-h2">${menor ? 'Apoderado' : 'Contacto'}</h2>
-            <dl class="adm-datos">
-              ${dato('Nombre', esc(p.contacto_nombre))}
-              ${dato('Parentesco', esc(ETIQUETA_PARENTESCO[p.contacto_parentesco ?? ''] ?? p.contacto_parentesco ?? 'No indicado'))}
-              ${dato('Teléfono', `<a href="tel:${esc(p.contacto_telefono)}">${esc(telefonoLegible(p.contacto_telefono))}</a>`)}
-              ${dato('Correo', `<a href="mailto:${esc(p.contacto_correo)}">${esc(p.contacto_correo)}</a>`)}
-            </dl>
-            ${
-              wa
-                ? `<a class="adm-btn adm-btn--whatsapp" href="${esc(wa)}" target="_blank" rel="noopener noreferrer">Escribir por WhatsApp<span class="solo-lectores"> (se abre en otra pestaña)</span></a>`
-                : '<p class="adm-tenue">El teléfono no tiene formato de celular chileno: no se puede abrir WhatsApp.</p>'
-            }
-          </section>
-
-          ${this.ctx.repo.editarDatosPostulacion && this.ctx.admin.rol !== 'coach' ? this.htmlEdicion() : ''}
-          <section class="adm-tarjeta" aria-labelledby="d-sugerencia">
-            <h2 id="d-sugerencia" class="adm-h2">Sugerencia del sistema</h2>
-            <dl class="adm-datos">
-              ${dato('Programa sugerido', p.programa_sugerido ? esc(ETIQUETA_PROGRAMA[p.programa_sugerido]) : '<span class="adm-tenue">Sin programa</span>')}
-              ${dato('Equipos sugeridos', p.equipos_sugeridos.length === 0 ? '<span class="adm-tenue">Ninguno: el coach define</span>' : `<ul class="adm-etiquetas" role="list">${p.equipos_sugeridos.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`)}
-              ${dato('Evaluación', esc(this.textoJornada()))}
-              ${dato('Promociones declaradas', p.promociones_declaradas.length === 0 ? '<span class="adm-tenue">Ninguna</span>' : esc(p.promociones_declaradas.map((x) => ETIQUETA_PROMOCION_DECLARADA[x] ?? x).join(', ')))}
-            </dl>
-            <h3 class="adm-h3">Monto estimado de ingreso: ${esc(peso(p.monto_estimado))}</h3>
-            ${
-              desglose.length === 0
-                ? '<p class="adm-tenue">Esta postulación no tiene desglose guardado.</p>'
-                : `<div class="adm-tabla-contenedor" tabindex="0" role="region" aria-label="Desglose del monto por equipo"><table class="adm-tabla adm-tabla--compacta">
-                <thead><tr><th scope="col">Equipo</th><th scope="col">Inscripción</th><th scope="col">Mensualidad</th><th scope="col">Ropa (1.ª cuota)</th><th scope="col">Cinta</th><th scope="col">Total</th></tr></thead>
-                <tbody>${desglose
-                  .map(
-                    (f) => `<tr><th scope="row">${esc(f.equipo)}${f.promo ? `<span class="adm-tenue">Posible promoción «${esc(f.promo.nombre)}»: mensualidad ${esc(peso(f.promo.mensualidad))} (la valida el coach)</span>` : ''}</th>
-                    <td>${esc(peso(f.inscripcion))}</td><td>${esc(peso(f.mensualidad))}${f.mensualidadEnEfectivo ? '<span class="adm-tenue">en efectivo, no suma al total</span>' : ''}</td><td>${esc(peso(f.ropaPrimeraCuota))}</td><td>${esc(peso(f.cinta))}</td><td><strong>${esc(peso(f.total))}</strong></td></tr>`,
-                  )
-                  .join('')}</tbody></table></div>
-                <p class="adm-nota">El monto estimado se muestra sin descuentos. Las promociones las valida el coach.</p>`
-            }
-          </section>
-        </div>
-
-        <div class="adm-ficha__columna">
-          <section class="adm-tarjeta" aria-labelledby="d-evaluacion">
-            <h2 id="d-evaluacion" class="adm-h2">Confirmar pago y enviar evaluación</h2>
-            <div data-evaluacion></div>
-          </section>
-
-          <section class="adm-tarjeta" aria-labelledby="d-gestion">
-            <h2 id="d-gestion" class="adm-h2">Gestión del coach</h2>
-            <form data-gestion novalidate>
-              <div class="adm-campo">
-                <label for="g-estado">Estado</label>
-                <select id="g-estado" name="estado" aria-describedby="g-estado-ayuda"></select>
-                <p class="adm-ayuda" id="g-estado-ayuda"></p>
-              </div>
-              <div class="adm-campo">
-                <label for="g-equipo">Equipo asignado</label>
-                <select id="g-equipo" name="equipo"></select>
-                <p class="adm-ayuda">La condición de titular o reserva se registrará más adelante.</p>
-              </div>
-              <div class="adm-campo">
-                <label for="g-promo">Promoción validada</label>
-                <select id="g-promo" name="promocion"></select>
-              </div>
-              <div class="adm-campo">
-                <label for="g-notas">Notas del coach</label>
-                <textarea id="g-notas" name="notas" rows="5" maxlength="2000"></textarea>
-              </div>
-              <p class="adm-sucio" data-sucio hidden>Hay cambios sin guardar.</p>
-              <div class="adm-aviso" data-aviso-gestion role="status" aria-live="polite" hidden></div>
-              <button type="submit" class="adm-btn adm-btn--primario" data-guardar>Guardar cambios</button>
-            </form>
-          </section>
-
-          <section class="adm-tarjeta" aria-labelledby="d-pagos">
-            <h2 id="d-pagos" class="adm-h2">Pagos</h2>
-            <div data-pagos></div>
-            <details class="adm-detalles"><summary>Registrar otro pago o un pago en efectivo</summary>
-            <form data-pago-nuevo class="adm-pago-nuevo" novalidate>
-              <h3 class="adm-h3">Registrar un pago</h3>
-              <div class="adm-campo">
-                <label for="n-concepto">Concepto</label>
-                <input id="n-concepto" name="concepto" list="n-conceptos" maxlength="120" required />
-                <datalist id="n-conceptos">
-                  <option value="Inscripción, ropa y primera mensualidad"></option>
-                  <option value="Inscripción"></option>
-                  <option value="Mensualidad"></option>
-                  <option value="Ropa de entrenamiento (segunda cuota)"></option>
-                </datalist>
-              </div>
-              <div class="adm-campo">
-                <label for="n-monto">Monto en pesos</label>
-                <input id="n-monto" name="monto" type="number" min="1" step="1" inputmode="numeric" required />
-              </div>
-              <div class="adm-aviso" data-aviso-pago role="status" aria-live="polite" hidden></div>
-              <button type="submit" class="adm-btn" data-registrar>Registrar pago</button>
-            </form>
-            </details>
-          </section>
-          <section class="adm-tarjeta" aria-labelledby="d-ficha">
-            <h2 id="d-ficha" class="adm-h2">Ficha de inscripción</h2>
-            <div data-ficha></div>
-          </section>
-          ${this.ctx.admin.rol === 'coach' ? '' : this.htmlEliminar()}
-        </div>
-      </div>`;
-
-    this.pintarGestion();
+      <section class="adm-tarjeta crm-seccion" id="datos" aria-labelledby="t-datos">
+        <h2 id="t-datos" class="adm-h2">Datos de la preinscripción</h2>
+        ${this.htmlDatos()}
+        ${this.puedeEditar() ? this.htmlEdicion() : ''}
+      </section>`;
+    this.pintarCabecera();
+    this.pintarCobros();
     this.pintarPagos();
-    this.pintarEvaluacion();
     this.pintarFicha();
     this.conectar();
     activarPistas(this.raiz);
+    if (p.estado === 'cancelada') this.raiz.classList.add('crm-detalle--baja');
   }
 
+  private pintarCabecera(): void {
+    const { p } = this;
+    const r = this.reparto();
+    const ef = estadoFicha(this.ficha ?? undefined);
+    const tel = telefonoWhatsapp(p.contacto_telefono);
+    const primerPago = fechaPrimerPago(this.pagos);
+    const equipos = this.ctx.datos.equipos.map((e) => e.nombre);
+    const sugeridos = p.equipos_sugeridos.filter((e) => equipos.includes(e));
+    const otros = equipos.filter((e) => !sugeridos.includes(e));
+    const actual = p.equipo_asignado;
+    const op = (e: string) => `<option value="${esc(e)}"${e === actual ? ' selected' : ''}>${esc(nombreCortoEquipo(e))}</option>`;
+    const huerfano = actual && !equipos.includes(actual) ? op(actual) : '';
+    const cab = consulta<HTMLElement>('[data-cabecera]');
+    cab.innerHTML = `
+      <div class="crm-cabecera__titulo">
+        <div>
+          <p class="adm-codigo">${esc(p.codigo)}</p>
+          <h1 class="adm-titulo">${esc(nombreAtleta(p))}</h1>
+        </div>
+        ${insignia(p.estado)}
+      </div>
+      <p class="crm-cabecera__fechas"><span class="crm-fecha">Preinscrita el ${esc(fechaDiaMes(p.creado_en))}</span> <span class="adm-tenue">(${textoAntiguedad(diasDesde(p.creado_en, hoyChile()))})</span>${
+        primerPago && (this.inscrita || this.baja) ? ` · <span class="crm-fecha">Inscrita el ${esc(fechaDiaMes(`${primerPago}T12:00:00Z`))}</span>` : ''
+      }</p>
+      ${this.baja ? '<p class="adm-alerta">Atleta dada de baja. Sus datos y pagos se conservan.</p>' : ''}
+      <dl class="crm-resumen">
+        <div>
+          <dt><label for="c-equipo">Equipo</label></dt>
+          <dd><select id="c-equipo" class="crm-select" data-equipo ${this.baja ? 'disabled' : ''}>
+            ${actual ? '' : '<option value="" selected>Sin asignar</option>'}${huerfano}
+            ${sugeridos.length ? `<optgroup label="Sugeridos">${sugeridos.map(op).join('')}</optgroup>` : ''}
+            <optgroup label="${sugeridos.length ? 'Otros equipos' : 'Equipos'}">${otros.map(op).join('')}</optgroup>
+          </select></dd>
+        </div>
+        <div>
+          <dt>Pago</dt>
+          <dd><span class="crm-pago crm-pago--${r.estado}">${esc(textoPago(r))}</span><span class="adm-tenue">Pagado ${esc(peso(r.pagado))} de ${esc(peso(r.total))}</span></dd>
+        </div>
+        <div>
+          <dt>Ficha</dt>
+          <dd><span class="crm-ficha crm-ficha--${ef}">${esc(ETIQUETA_FICHA[ef].replace('Ficha ', '').replace(/^./, (c) => c.toUpperCase()))}</span>${
+            this.ficha?.completada_en ? `<span class="adm-tenue">el ${esc(fechaDiaMes(this.ficha.completada_en))}</span>` : this.ficha?.enlace_enviado_en ? `<span class="adm-tenue">enviada el ${esc(fechaDiaMes(this.ficha.enlace_enviado_en))}</span>` : ''
+          }</dd>
+        </div>
+        <div>
+          <dt>${p.contacto_parentesco === 'propio' ? 'Contacto' : 'Apoderado'}</dt>
+          <dd>${esc(p.contacto_nombre)}<span class="adm-tenue"><a href="tel:${esc(p.contacto_telefono)}">${esc(telefonoLegible(p.contacto_telefono))}</a>${tel ? ` · <a href="https://wa.me/${tel}" target="_blank" rel="noopener noreferrer">WhatsApp<span class="solo-lectores"> (se abre en otra pestaña)</span></a>` : ''}</span></dd>
+        </div>
+      </dl>
+      <div class="crm-acciones">
+        ${this.baja ? '' : '<button type="button" class="adm-btn adm-btn--primario" data-accion="pago">Registrar pago</button>'}
+        ${this.baja || ef === 'completa' ? '' : `<button type="button" class="adm-btn" data-ficha-canal="whatsapp" ${tel ? '' : 'disabled title="El teléfono no es un celular chileno"'}>Ficha por WhatsApp</button><button type="button" class="adm-btn" data-ficha-canal="correo">Ficha por correo</button>`}
+        ${this.puedeEditar() ? '<button type="button" class="adm-btn" data-accion="editar">Editar datos</button>' : ''}
+        <button type="button" class="adm-btn" data-accion="pdf">PDF</button>
+        <span class="crm-acciones__separador"></span>
+        ${
+          this.baja
+            ? '<button type="button" class="adm-btn" data-accion="reactivar">Reactivar</button>'
+            : '<button type="button" class="adm-btn adm-btn--tenue" data-accion="baja">Dar de baja</button>'
+        }
+      </div>`;
+  }
 
-  /* ── Ficha de inscripción: envío del enlace y respuestas de la familia ── */
+  private pintarCobros(): void {
+    const { cobros: lista, propuestos } = this.efectivos();
+    const r = this.reparto();
+    const cont = consulta<HTMLElement>('[data-cobros]');
+    if (lista.length === 0) {
+      cont.innerHTML = '<p class="adm-tenue">No hay cobros. Agrégalos con «Editar cobros» (por ejemplo, inscripción y mensualidad).</p>';
+      return;
+    }
+    const etiqueta = { pagado: 'Pagado', abonado: 'Abonado', pendiente: 'Pendiente' } as const;
+    cont.innerHTML = `
+      ${propuestos ? `<p class="adm-nota">Cobros propuestos según los valores preliminares de ${esc(nombreCortoEquipo(this.equipoBase ?? ''))}. Se guardan al registrar el primer pago; puedes ajustarlos con «Editar cobros».</p>` : ''}
+      <div class="adm-tabla-contenedor" tabindex="0" role="region" aria-label="Cobros de la atleta"><table class="adm-tabla adm-tabla--compacta">
+        <thead><tr><th scope="col">Concepto</th><th scope="col">Monto</th><th scope="col">Pagado</th><th scope="col">Estado</th></tr></thead>
+        <tbody>${r.lineas
+          .map((l) => `<tr><th scope="row">${esc(l.cobro.concepto)}</th><td>${esc(peso(l.cobro.monto))}</td><td>${esc(peso(l.pagado))}</td><td><span class="crm-cobro crm-cobro--${l.estado}">${etiqueta[l.estado]}</span></td></tr>`)
+          .join('')}</tbody>
+        <tfoot><tr><th scope="row">Total</th><td>${esc(peso(r.total))}</td><td>${esc(peso(r.pagado))}</td><td><strong>${esc(textoPago(r))}</strong></td></tr></tfoot>
+      </table></div>`;
+  }
+
+  private pintarPagos(): void {
+    const cont = consulta<HTMLElement>('[data-pagos]');
+    if (this.pagos.length === 0) {
+      cont.innerHTML = '<p class="adm-tenue">Todavía no hay pagos registrados.</p>';
+      return;
+    }
+    const ordenados = [...this.pagos].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado_en.localeCompare(a.creado_en));
+    cont.innerHTML = `<ul class="crm-pagos" role="list">${ordenados
+      .map(
+        (x) => `<li>
+          <span class="crm-pagos__monto">${esc(peso(x.monto))}</span>
+          <span>${esc(fechaDiaMes(`${x.fecha}T12:00:00Z`))} · ${esc(ETIQUETA_MEDIO[x.medio] ?? x.medio)} · ${esc(x.cobro_id ? x.concepto : 'Abono')}${x.nota ? `<span class="adm-tenue"> · ${esc(x.nota)}</span>` : ''}</span>
+          <button type="button" class="adm-btn adm-btn--chico adm-btn--tenue" data-anular="${esc(x.id)}" aria-label="Anular el pago de ${esc(peso(x.monto))} del ${esc(fechaDiaMes(`${x.fecha}T12:00:00Z`))}">Anular</button>
+        </li>`,
+      )
+      .join('')}</ul>`;
+  }
 
   private pintarFicha(): void {
     const cont = consulta<HTMLElement>('[data-ficha]');
-    const { p, ficha } = this;
-    const cancelada = p.estado === 'cancelada';
+    const { ficha } = this;
+    const ef = estadoFicha(ficha ?? undefined);
     const canal = { correo: 'por correo', whatsapp: 'por WhatsApp', enlace: 'copiando el enlace' } as const;
-    let estadoTxt = 'Segunda etapa sin enviar: la familia todavía no tiene el enlace.';
-    if (ficha?.completada_en) estadoTxt = `Ficha completa (segunda etapa enviada) el ${fechaHora(ficha.completada_en)}.`;
-    else if (ficha && Object.keys(ficha.datos).length > 0) estadoTxt = `Segunda etapa en borrador: la familia la guardó el ${fechaHora(ficha.actualizado_en)} y no la ha enviado.`;
-    else if (ficha?.enlace_enviado_en) estadoTxt = `Segunda etapa pendiente. Enlace enviado ${ficha.enlace_enviado_canal ? canal[ficha.enlace_enviado_canal] : ''} el ${fechaHora(ficha.enlace_enviado_en)}. La familia todavía no guarda ni envía respuestas.`;
-    const aviso = ficha?.enlace_enviado_en && (ficha.completada_en || Object.keys(ficha.datos).length > 0) ? `<p class="adm-nota">Enlace enviado ${ficha.enlace_enviado_canal ? canal[ficha.enlace_enviado_canal] : ''} el ${esc(fechaHora(ficha.enlace_enviado_en))}.</p>` : '';
+    let texto = 'La familia completó la preinscripción (primera etapa). Todavía no recibe el enlace de la segunda etapa.';
+    if (ef === 'completa' && ficha?.completada_en) texto = `Ficha completa: la familia envió la segunda etapa el ${fechaHora(ficha.completada_en)}.`;
+    else if (ficha && Object.keys(ficha.datos).length > 0) texto = `En borrador: la familia la guardó el ${fechaHora(ficha.actualizado_en)} y aún no la envía.`;
+    else if (ficha?.enlace_enviado_en) texto = `Enlace enviado ${ficha.enlace_enviado_canal ? canal[ficha.enlace_enviado_canal] : ''} el ${fechaHora(ficha.enlace_enviado_en)}. La familia aún no la completa.`;
     cont.innerHTML = `
-      <p class="adm-tenue">Es una sola ficha en dos etapas. Primera etapa: la preinscripción (ya registrada arriba). Segunda etapa: la familia completa el resto con un enlace (salud, contacto de emergencia, tallas, autorizaciones). El correo de evaluación ya incluye el enlace; aquí puedes reenviarlo o enviarlo por otro canal.</p>
-      <p class="adm-nota">Primera etapa: completa el ${esc(fechaHora(p.creado_en))}.</p>
-      <p><strong>${esc(estadoTxt)}</strong></p>
-      ${aviso}
-      ${cancelada ? '<p class="adm-alerta">La postulación está cancelada: no se envía la ficha.</p>' : ''}
-      <div class="adm-acciones">
-        <button type="button" class="adm-btn adm-btn--primario" data-ficha-canal="correo" ${cancelada ? 'disabled' : ''}>Enviar por correo</button>
-        <button type="button" class="adm-btn adm-btn--whatsapp" data-ficha-canal="whatsapp" ${cancelada ? 'disabled' : ''}>Enviar por WhatsApp</button>
-        <button type="button" class="adm-btn" data-ficha-canal="enlace" ${cancelada ? 'disabled' : ''}>Copiar enlace</button>
-      </div>
-      <div class="adm-aviso" data-aviso-ficha role="status" aria-live="polite" hidden></div>
+      <p>${esc(texto)}</p>
+      ${this.baja ? '' : `<p class="adm-tenue">${ef === 'completa' ? 'Si hay que corregir algo, reenvía el enlace: la familia puede revisar y actualizar la ficha.' : 'Usa «Ficha por WhatsApp» o «Ficha por correo» arriba.'} <button type="button" class="adm-enlace-boton" data-ficha-canal="enlace">Copiar enlace</button></p>`}
       ${ficha && Object.keys(ficha.datos).length > 0 ? this.htmlRespuestas(ficha) : ''}`;
   }
 
@@ -318,601 +267,435 @@ class Detalle {
     return `<details class="adm-detalles"><summary>Ver las respuestas de la familia${ficha.completada_en ? '' : ' (borrador)'}</summary>${secciones}</details>`;
   }
 
+  private htmlDatos(): string {
+    const { p } = this;
+    const nombres = this.ctx.datos.habilidades;
+    const desglose = leerDesglose(p.desglose);
+    const habilidades = p.habilidades.length === 0 ? '<span class="adm-tenue">Ninguna declarada</span>' : esc(p.habilidades.map((h) => nombres[h] ?? h).join(', '));
+    return `
+      <dl class="adm-datos crm-datos">
+        ${dato('Edad en 2027', `${p.edad_2027} años`)}
+        ${dato('Fecha de nacimiento', esc(p.fecha_nacimiento.split('-').reverse().join('-')))}
+        ${dato('Sexo', p.sexo === 'dama' ? 'Dama' : p.sexo === 'varon' ? 'Varón' : 'Otro')}
+        ${dato('Comuna', esc(p.comuna))}
+        ${dato('Experiencia', esc(textoExperienciaAdmin(p)))}
+        ${p.posicion ? dato('Posición', esc(ETIQUETA_POSICION[p.posicion] ?? p.posicion)) : ''}
+        ${dato('Habilidades', habilidades)}
+        ${dato(p.contacto_parentesco === 'propio' ? 'Contacto' : 'Apoderado', `${esc(p.contacto_nombre)} (${esc(ETIQUETA_PARENTESCO[p.contacto_parentesco ?? ''] ?? p.contacto_parentesco ?? 'sin parentesco')})`)}
+        ${dato('Correo', `<a href="mailto:${esc(p.contacto_correo)}">${esc(p.contacto_correo)}</a>`)}
+        ${dato('Equipos sugeridos', p.equipos_sugeridos.length ? esc(p.equipos_sugeridos.map(nombreCortoEquipo).join(', ')) : '<span class="adm-tenue">Ninguno</span>')}
+        ${dato('Valores preliminares', desglose.length ? esc(desglose.map((f) => `${nombreCortoEquipo(f.equipo)}: ${peso(f.total)}`).join(' · ')) : '<span class="adm-tenue">Sin desglose</span>')}
+      </dl>
+      <form class="crm-notas" data-form-notas>
+        <label class="adm-h3" for="c-notas">Notas del coach</label>
+        <textarea id="c-notas" rows="3" maxlength="2000" placeholder="Solo las ve el equipo del club.">${esc(p.notas_coach ?? '')}</textarea>
+        <button type="submit" class="adm-btn adm-btn--chico">Guardar nota</button>
+      </form>`;
+  }
+
+  private htmlEdicion(): string {
+    const p = this.p;
+    const campo = (nombre: string, titulo: string, valor: string, tipo = 'text') => `<div class="adm-campo"><label for="ed-${nombre}">${esc(titulo)}</label><input required id="ed-${nombre}" name="${nombre}" type="${tipo}" value="${esc(valor)}" /></div>`;
+    const select = (nombre: string, titulo: string, actual: string, ops: [string, string][]) =>
+      `<div class="adm-campo"><label for="ed-${nombre}">${esc(titulo)}</label><select required id="ed-${nombre}" name="${nombre}">${ops.map(([v, t]) => `<option value="${esc(v)}"${actual === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
+    return `<details class="adm-detalles" data-edicion-caja><summary>Editar datos de la atleta y el apoderado</summary><form data-edicion class="crm-form">
+      <p class="adm-tenue">Conserva el código, el estado y los pagos. Si cambia la edad o el sexo, se recalculan los equipos sugeridos y los valores preliminares.</p>
+      ${campo('atletaNombre', 'Nombre del atleta', p.atleta_nombre)}${campo('atletaApellido', 'Apellido del atleta', p.atleta_apellido)}
+      ${campo('fechaNacimiento', 'Fecha de nacimiento', p.fecha_nacimiento, 'date')}<p class="adm-ayuda" data-edad-edicion></p>
+      ${select('sexo', 'Sexo', p.sexo, [['dama', 'Dama'], ['varon', 'Varón'], ['otro', 'Otro']])}${campo('comuna', 'Comuna', p.comuna)}
+      ${campo('contactoNombre', 'Nombre del contacto', p.contacto_nombre)}
+      ${select('contactoParentesco', 'Parentesco', p.contacto_parentesco ?? '', [['', 'Selecciona'], ['madre', 'Madre'], ['padre', 'Padre'], ['tutor', 'Tutor/a'], ['otro', 'Otro'], ['propio', 'Contacto propio']])}
+      ${campo('contactoTelefono', 'Teléfono', p.contacto_telefono, 'tel')}${campo('contactoCorreo', 'Correo electrónico', p.contacto_correo, 'email')}
+      <label class="crm-casilla"><input type="checkbox" name="enviarCorreo" /> Enviar a la familia el correo de confirmación actualizado</label>
+      <div class="adm-acciones"><button type="submit" class="adm-btn adm-btn--primario" data-editar-guardar>Guardar cambios</button></div>
+    </form></details>`;
+  }
+
+  /* ── Formulario de pago ───────────────────────────────────── */
+
+  private abrirFormPago(): void {
+    const form = consulta<HTMLFormElement>('[data-form-pago]');
+    const r = this.reparto();
+    const { cobros } = this.efectivos();
+    const sugerido = montoSugerido(r);
+    const pendientes = r.lineas.filter((l) => l.estado !== 'pagado');
+    const necesitaEquipo = !this.p.equipo_asignado;
+    const equipos = this.ctx.datos.equipos.map((e) => e.nombre);
+    const sugeridos = this.p.equipos_sugeridos.filter((e) => equipos.includes(e));
+    const otros = equipos.filter((e) => !sugeridos.includes(e));
+    const op = (e: string) => `<option value="${esc(e)}"${e === this.equipoBase ? ' selected' : ''}>${esc(nombreCortoEquipo(e))}</option>`;
+    form.innerHTML = `
+      <h3 class="adm-h3">Registrar pago</h3>
+      <div class="crm-form__fila">
+        <div class="adm-campo"><label for="p-monto">Monto en pesos</label><input id="p-monto" name="monto" type="number" min="1" step="1" inputmode="numeric" required value="${sugerido ?? ''}" /></div>
+        <div class="adm-campo"><label for="p-fecha">Fecha</label><input id="p-fecha" name="fecha" type="date" required value="${hoyChile()}" max="${hoyChile()}" /></div>
+        <div class="adm-campo"><label for="p-medio">Medio</label><select id="p-medio" name="medio"><option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option><option value="otro">Otro</option></select></div>
+      </div>
+      <div class="crm-form__fila">
+        <div class="adm-campo"><label for="p-cobro">Aplicar a</label><select id="p-cobro" name="cobro" aria-describedby="p-cobro-ayuda">
+          <option value="${ABONO}">Abono: se aplica a los cobros en orden</option>
+          ${pendientes.map((l) => `<option value="${esc(l.cobro.id)}">${esc(l.cobro.concepto)} (falta ${esc(peso(l.cobro.monto - l.pagado))})</option>`).join('')}
+        </select><p class="adm-ayuda" id="p-cobro-ayuda">Si eliges un concepto y el pago es mayor, lo que sobra se aplica al resto en orden.</p></div>
+        ${
+          necesitaEquipo && !this.baja
+            ? `<div class="adm-campo"><label for="p-equipo">Equipo en que queda inscrita</label><select id="p-equipo" name="equipo" required>
+                ${sugeridos.length ? `<optgroup label="Sugeridos">${sugeridos.map(op).join('')}</optgroup>` : ''}<optgroup label="${sugeridos.length ? 'Otros equipos' : 'Equipos'}">${otros.map(op).join('')}</optgroup></select></div>`
+            : ''
+        }
+      </div>
+      <div class="adm-campo"><label for="p-nota">Nota (opcional)</label><input id="p-nota" name="nota" maxlength="300" placeholder="Por ejemplo: transferencia de la tía" /></div>
+      ${!this.inscrita && !this.baja ? '<p class="adm-nota">Al registrar el pago, la atleta queda «Inscrita».</p>' : ''}
+      ${cobros.length === 0 ? '<p class="adm-alerta">No hay cobros: el pago quedará como saldo a favor hasta que agregues cobros.</p>' : ''}
+      <div class="adm-acciones"><button type="submit" class="adm-btn adm-btn--primario" data-registrar>Registrar pago</button><button type="button" class="adm-btn adm-btn--tenue" data-cancelar-pago>Cancelar</button></div>`;
+    form.hidden = false;
+    form.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    consulta<HTMLInputElement>('#p-monto').focus();
+  }
+
+  private async registrarPago(): Promise<void> {
+    const form = consulta<HTMLFormElement>('[data-form-pago]');
+    const aviso = consulta<HTMLElement>('[data-aviso]');
+    const fd = new FormData(form);
+    const monto = Number(fd.get('monto'));
+    const fecha = String(fd.get('fecha') ?? '');
+    if (!Number.isInteger(monto) || monto <= 0) {
+      consulta<HTMLInputElement>('#p-monto').focus();
+      return avisar(aviso, 'error', 'Indica un monto mayor que cero, en pesos y sin puntos.');
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return avisar(aviso, 'error', 'Indica la fecha del pago.');
+    const equipo = String(fd.get('equipo') ?? '') || this.p.equipo_asignado || this.equipoBase;
+    const boton = consulta<HTMLButtonElement>('[data-registrar]');
+    const liberar = ocupar(boton, 'Registrando…');
+    try {
+      /* Los cobros propuestos se guardan antes del primer pago, para que el abono tenga a qué aplicarse. */
+      let elegido = String(fd.get('cobro') ?? ABONO);
+      const { cobros, propuestos } = this.efectivos();
+      if (propuestos && cobros.length > 0) {
+        const indice = cobros.findIndex((c) => c.id === elegido);
+        const base = equipo && equipo !== this.equipoBase ? cobrosDesdeDesglose(this.p.desglose, equipo) : cobros.map(({ concepto, monto: m, orden }) => ({ concepto, monto: m, orden }));
+        this.cobros = await this.ctx.repo.guardarCobros(this.p.id, base);
+        elegido = indice >= 0 ? (this.cobros[indice]?.id ?? ABONO) : ABONO;
+      }
+      const cobro = this.cobros.find((c) => c.id === elegido);
+      const pago = await this.ctx.repo.registrarPago(
+        { postulacion_id: this.p.id, monto, fecha, medio: (String(fd.get('medio')) as Pago['medio']) || 'transferencia', cobro_id: cobro?.id ?? null, concepto: cobro?.concepto ?? 'Abono', nota: String(fd.get('nota') ?? '').trim() || null },
+        this.ctx.usuario.id,
+      );
+      this.pagos = [...this.pagos, pago];
+      let quedoInscrita = false;
+      if (!this.inscrita && !this.baja && equipo) {
+        this.p = await this.ctx.repo.actualizarPostulacion(this.p.id, { estado: 'asignada', equipo_asignado: equipo }, this.p.actualizado_en);
+        quedoInscrita = true;
+      }
+      form.hidden = true;
+      this.repintar();
+      const ef = estadoFicha(this.ficha ?? undefined);
+      const nuevoAviso = consulta<HTMLElement>('[data-aviso]');
+      avisar(nuevoAviso, 'ok', `Pago de ${peso(monto)} registrado.${quedoInscrita ? ` ${nombreAtleta(this.p)} quedó Inscrita en ${nombreCortoEquipo(equipo ?? '')}.` : ''}${ef === 'completa' ? '' : ' Ahora envía la ficha para que la familia la complete:'}`);
+      if (ef !== 'completa') {
+        const tel = telefonoWhatsapp(this.p.contacto_telefono);
+        nuevoAviso.insertAdjacentHTML(
+          'beforeend',
+          ` <span class="adm-acciones crm-acciones--aviso">${tel ? '<button type="button" class="adm-btn adm-btn--chico adm-btn--primario" data-ficha-canal="whatsapp">Ficha por WhatsApp</button>' : ''}<button type="button" class="adm-btn adm-btn--chico" data-ficha-canal="correo">Ficha por correo</button></span>`,
+        );
+      }
+      nuevoAviso.focus();
+    } catch (e) {
+      this.manejarError(e, aviso, 'No se pudo registrar el pago.');
+    } finally {
+      liberar();
+    }
+  }
+
+  private async anularPago(id: string, boton: HTMLButtonElement): Promise<void> {
+    const pago = this.pagos.find((x) => x.id === id);
+    if (!pago) return;
+    if (!window.confirm(`¿Anular el pago de ${peso(pago.monto)} del ${fechaDiaMes(`${pago.fecha}T12:00:00Z`)}? Se borra del registro.`)) return;
+    const liberar = ocupar(boton, 'Anulando…');
+    try {
+      await this.ctx.repo.anularPago(id);
+      this.pagos = this.pagos.filter((x) => x.id !== id);
+      this.repintar();
+      avisar(consulta('[data-aviso]'), 'ok', `Pago de ${peso(pago.monto)} anulado.`);
+    } catch (e) {
+      liberar();
+      this.manejarError(e, consulta('[data-aviso]'), 'No se pudo anular el pago.');
+    }
+  }
+
+  /* ── Editor de cobros ─────────────────────────────────────── */
+
+  private abrirEditorCobros(): void {
+    const editor = consulta<HTMLElement>('[data-editor-cobros]');
+    const { cobros } = this.efectivos();
+    const fila = (c: { id?: string; concepto: string; monto: number }) => `<li class="crm-cobro-fila" data-id="${esc(c.id ?? '')}">
+        <label class="solo-lectores">Concepto</label><input class="crm-select" name="concepto" list="lista-conceptos" maxlength="80" required value="${esc(c.concepto)}" aria-label="Concepto" />
+        <input class="crm-select crm-monto" name="monto" type="number" min="0" step="1" inputmode="numeric" required value="${c.monto}" aria-label="Monto de ${esc(c.concepto)}" />
+        <button type="button" class="adm-btn adm-btn--chico adm-btn--tenue" data-quitar aria-label="Quitar ${esc(c.concepto)}">Quitar</button>
+      </li>`;
+    const activos = this.conceptos.filter((c) => c.activo);
+    editor.innerHTML = `
+      <form class="crm-form" data-form-cobros novalidate>
+        <h3 class="adm-h3">Editar cobros</h3>
+        <p class="adm-tenue">Los pagos ya registrados se vuelven a repartir con estos cobros. Los conceptos y sus montos por defecto se administran en «Conceptos de cobro».</p>
+        <datalist id="lista-conceptos">${activos.map((c) => `<option value="${esc(c.nombre)}"></option>`).join('')}</datalist>
+        <ul class="crm-cobros-editor" role="list" data-filas>${cobros.map((c) => fila({ ...(c.id.startsWith('propuesto-') ? {} : { id: c.id }), concepto: c.concepto, monto: c.monto })).join('')}</ul>
+        <div class="crm-form__fila">
+          <div class="adm-campo"><label for="c-agregar">Agregar concepto</label><select id="c-agregar">
+            <option value="">Elige un concepto…</option>${activos.map((c) => `<option value="${esc(c.id)}">${esc(c.nombre)}${c.monto_defecto !== null ? ` (${esc(peso(c.monto_defecto))})` : ''}</option>`).join('')}<option value="otro">Otro (escribir)</option>
+          </select></div>
+        </div>
+        <div class="adm-acciones"><button type="submit" class="adm-btn adm-btn--primario" data-guardar-cobros>Guardar cobros</button><button type="button" class="adm-btn adm-btn--tenue" data-cerrar-cobros>Cancelar</button></div>
+      </form>`;
+    editor.hidden = false;
+    const filas = consulta<HTMLUListElement>('[data-filas]', editor);
+    consulta<HTMLSelectElement>('#c-agregar', editor).addEventListener('change', (e) => {
+      const sel = e.currentTarget as HTMLSelectElement;
+      if (!sel.value) return;
+      const c = this.conceptos.find((x) => x.id === sel.value);
+      const monto = c?.monto_defecto ?? (c?.nombre === 'Mensualidad' ? (leerDesglose(this.p.desglose).find((f) => f.equipo === this.equipoBase)?.mensualidad ?? 0) : 0);
+      filas.insertAdjacentHTML('beforeend', fila({ concepto: c?.nombre ?? '', monto }));
+      sel.value = '';
+      const nueva = filas.lastElementChild;
+      (c ? nueva?.querySelector<HTMLInputElement>('[name="monto"]') : nueva?.querySelector<HTMLInputElement>('[name="concepto"]'))?.focus();
+    });
+    filas.addEventListener('click', (e) => {
+      const quitar = (e.target as HTMLElement).closest('[data-quitar]');
+      if (quitar) quitar.closest('li')?.remove();
+    });
+    consulta<HTMLButtonElement>('[data-cerrar-cobros]', editor).addEventListener('click', () => {
+      editor.hidden = true;
+      consulta<HTMLButtonElement>('[data-editar-cobros]').focus();
+    });
+    consulta<HTMLFormElement>('[data-form-cobros]', editor).addEventListener('submit', (e) => {
+      e.preventDefault();
+      void this.guardarCobros(filas);
+    });
+    filas.querySelector<HTMLInputElement>('input')?.focus();
+  }
+
+  private async guardarCobros(filas: HTMLElement): Promise<void> {
+    const aviso = consulta<HTMLElement>('[data-aviso]');
+    const lista = [...filas.querySelectorAll<HTMLLIElement>('li')].map((li, i) => ({
+      ...(li.dataset['id'] ? { id: li.dataset['id'] } : {}),
+      concepto: li.querySelector<HTMLInputElement>('[name="concepto"]')?.value.trim() ?? '',
+      monto: Number(li.querySelector<HTMLInputElement>('[name="monto"]')?.value),
+      orden: (i + 1) * 10,
+    }));
+    const mala = lista.findIndex((c) => !c.concepto || !Number.isInteger(c.monto) || c.monto < 0);
+    if (mala >= 0) {
+      filas.querySelectorAll('li')[mala]?.querySelector<HTMLInputElement>('input')?.focus();
+      return avisar(aviso, 'error', 'Cada cobro necesita un concepto y un monto en pesos (0 o más).');
+    }
+    const boton = consulta<HTMLButtonElement>('[data-guardar-cobros]');
+    const liberar = ocupar(boton, 'Guardando…');
+    try {
+      this.cobros = await this.ctx.repo.guardarCobros(this.p.id, lista);
+      /* Si se borró un cobro con pagos asignados, la base los deja como abonos. */
+      this.pagos = await this.ctx.repo.listarPagos(this.p.id);
+      consulta<HTMLElement>('[data-editor-cobros]').hidden = true;
+      this.repintar();
+      avisar(consulta('[data-aviso]'), 'ok', 'Cobros guardados.');
+    } catch (e) {
+      liberar();
+      this.manejarError(e, aviso, 'No se pudieron guardar los cobros.');
+    }
+  }
+
+  /* ── Otras acciones ───────────────────────────────────────── */
+
+  private async cambiarEquipo(select: HTMLSelectElement): Promise<void> {
+    const aviso = consulta<HTMLElement>('[data-aviso]');
+    const equipo = select.value || null;
+    if (equipo === this.p.equipo_asignado) return;
+    select.disabled = true;
+    try {
+      this.p = await this.ctx.repo.actualizarPostulacion(this.p.id, { equipo_asignado: equipo }, this.p.actualizado_en);
+      this.repintar();
+      avisar(
+        consulta('[data-aviso]'),
+        'ok',
+        `Equipo actualizado: ${equipo ? nombreCortoEquipo(equipo) : 'sin asignar'}.${this.cobros.length > 0 ? ' Los cobros guardados no cambian; ajústalos con «Editar cobros» si corresponde.' : ''}`,
+      );
+    } catch (e) {
+      select.disabled = false;
+      this.manejarError(e, aviso, 'No se pudo cambiar el equipo.');
+    }
+  }
+
+  private async cambiarBaja(darDeBaja: boolean, boton: HTMLButtonElement): Promise<void> {
+    const aviso = consulta<HTMLElement>('[data-aviso]');
+    const liberar = ocupar(boton, 'Guardando…');
+    try {
+      const estado = darDeBaja ? 'cancelada' : this.pagos.length > 0 && this.p.equipo_asignado ? 'asignada' : 'preinscrita';
+      this.p = await this.ctx.repo.actualizarPostulacion(this.p.id, { estado }, this.p.actualizado_en);
+      this.raiz.classList.toggle('crm-detalle--baja', darDeBaja);
+      this.repintar();
+      const nuevo = consulta<HTMLElement>('[data-aviso]');
+      avisar(nuevo, 'ok', darDeBaja ? `${nombreAtleta(this.p)} quedó dada de baja. Puedes reactivarla cuando quieras.` : `${nombreAtleta(this.p)} quedó reactivada como ${estado === 'asignada' ? 'Inscrita' : 'Preinscrita'}.`);
+      if (darDeBaja) {
+        nuevo.insertAdjacentHTML('beforeend', ' <button type="button" class="adm-btn adm-btn--chico" data-accion="reactivar">Deshacer</button>');
+      }
+    } catch (e) {
+      liberar();
+      this.manejarError(e, aviso, 'No se pudo cambiar el estado.');
+    }
+  }
+
+  private async guardarNota(form: HTMLFormElement): Promise<void> {
+    const aviso = consulta<HTMLElement>('[data-aviso]');
+    const texto = consulta<HTMLTextAreaElement>('#c-notas').value.trim() || null;
+    const boton = form.querySelector<HTMLButtonElement>('button');
+    const liberar = ocupar(boton, 'Guardando…');
+    try {
+      this.p = await this.ctx.repo.actualizarPostulacion(this.p.id, { notas_coach: texto }, this.p.actualizado_en);
+      avisar(aviso, 'ok', 'Nota guardada.');
+    } catch (e) {
+      this.manejarError(e, aviso, 'No se pudo guardar la nota.');
+    } finally {
+      liberar();
+    }
+  }
+
   private async entregarFicha(canal: 'correo' | 'whatsapp' | 'enlace', boton: HTMLButtonElement): Promise<void> {
-    const aviso = consulta<HTMLElement>('[data-aviso-ficha]');
-    if (canal === 'correo' && !window.confirm(`Se enviará a ${this.p.contacto_correo} un correo con el enlace de la ficha. ¿Continuar?`)) return;
-    const digitos = this.p.contacto_telefono.replace(/\D/g, '');
-    if (canal === 'whatsapp' && !/^569\d{8}$/.test(digitos)) return avisar(aviso, 'error', 'El teléfono no tiene formato de celular chileno: no se puede abrir WhatsApp. Envía el enlace por correo.');
+    const aviso = consulta<HTMLElement>('[data-aviso]');
+    const tel = telefonoWhatsapp(this.p.contacto_telefono);
+    if (canal === 'whatsapp' && !tel) return avisar(aviso, 'error', 'El teléfono no es un celular chileno: envía la ficha por correo.');
     /* WhatsApp se abre antes de esperar al servidor: así el navegador no bloquea la ventana. */
     const ventana = canal === 'whatsapp' ? window.open('about:blank', '_blank') : null;
     const liberar = ocupar(boton, 'Un momento…');
     try {
       const r = await this.ctx.repo.entregarFicha(this.p.id, canal);
       this.ficha = (await this.ctx.repo.leerFicha(this.p.id).catch(() => null)) ?? this.ficha;
-      this.pintarFicha();
-      const nuevoAviso = consulta<HTMLElement>('[data-aviso-ficha]');
+      this.repintar();
+      const nuevo = consulta<HTMLElement>('[data-aviso]');
       if (canal === 'whatsapp') {
-        const texto = `Hola ${this.p.contacto_nombre}, te escribimos del club Huracán All Stars. Completa la ficha de inscripción de ${nombreAtleta(this.p)} aquí: ${r.enlace}`;
-        const destino = `https://wa.me/${digitos}?text=${encodeURIComponent(texto)}`;
-        if (ventana) ventana.location.href = destino;
-        avisar(nuevoAviso, 'ok', 'Se abrió WhatsApp con el mensaje y el enlace. Envíalo desde allí.');
+        if (ventana && tel) ventana.location.href = `https://wa.me/${tel}?text=${encodeURIComponent(mensajeFicha(this.p, r.enlace))}`;
+        avisar(nuevo, 'ok', 'Se abrió WhatsApp con el mensaje y el enlace de la ficha. Envíalo desde allí.');
       } else if (canal === 'enlace') {
         try {
           await navigator.clipboard.writeText(r.enlace);
-          avisar(nuevoAviso, 'ok', 'Enlace copiado. Pégalo donde quieras enviarlo.');
+          avisar(nuevo, 'ok', 'Enlace de la ficha copiado.');
         } catch {
-          avisar(nuevoAviso, 'info', `No se pudo copiar automáticamente. Copia este enlace: ${r.enlace}`);
+          avisar(nuevo, 'info', `No se pudo copiar automáticamente. Copia este enlace: ${r.enlace}`);
         }
       } else {
-        avisar(nuevoAviso, 'ok', `Correo enviado a ${this.p.contacto_correo}.`);
+        avisar(nuevo, 'ok', `Ficha enviada por correo a ${this.p.contacto_correo}.`);
       }
     } catch (e) {
       ventana?.close();
-      avisar(consulta<HTMLElement>('[data-aviso-ficha]'), 'error', e instanceof ErrorAdmin ? e.message : 'No se pudo entregar la ficha.');
-    } finally {
       liberar();
+      this.manejarError(e, aviso, 'No se pudo entregar la ficha.');
     }
-  }
-
-  /* ── Confirmar pago y enviar la evaluación (un solo paso) ───── */
-
-  private postulante(): Postulante {
-    const { p } = this;
-    return {
-      edad: p.edad_2027,
-      genero: p.sexo,
-      experiencia: p.experiencia,
-      ...(p.modalidad_deseada ? { modalidad: p.modalidad_deseada as NonNullable<Postulante['modalidad']> } : {}),
-      habilidades: p.habilidades,
-      esAntiguo: p.es_antiguo,
-    };
-  }
-
-  private opcionesHorario(equipo: string) {
-    return opcionesHorarioEvaluacion({
-      equipo,
-      equipos: this.ctx.datos.equipos,
-      horarios: this.ctx.datos.horarios,
-      jornadas: this.jornadas,
-      postulante: this.postulante(),
-      hoy: hoyEnChile(),
-    });
-  }
-
-  private pintarEvaluacion(): void {
-    const cont = consulta<HTMLElement>('[data-evaluacion]');
-    const { p } = this;
-    /* Se conservan las elecciones de quien está trabajando cuando el panel se vuelve a pintar. */
-    const previo = {
-      equipo: cont.querySelector<HTMLSelectElement>('#c-equipo')?.value,
-      horario: cont.querySelector<HTMLSelectElement>('#c-horario')?.value,
-      concepto: cont.querySelector<HTMLInputElement>('#c-concepto')?.value,
-      monto: cont.querySelector<HTMLInputElement>('#c-monto')?.value,
-    };
-    const equipos = this.ctx.datos.equipos;
-    const equipo = previo.equipo ?? p.equipo_asignado ?? p.equipos_sugeridos[0] ?? '';
-    const sugeridos = equipos.filter((e) => p.equipos_sugeridos.includes(e.nombre));
-    const otros = equipos.filter((e) => !p.equipos_sugeridos.includes(e.nombre));
-    const opcion = (n: string) => `<option value="${esc(n)}"${n === equipo ? ' selected' : ''}>${esc(n)}</option>`;
-
-    const confirmados = this.pagos.filter((x) => x.confirmado_en);
-    const sinConfirmar = this.pagos.filter((x) => !x.confirmado_en);
-    const sumaConfirmada = confirmados.reduce((t, x) => t + x.monto, 0);
-    const pagoHtml =
-      confirmados.length > 0
-        ? `<p class="adm-nota">Pago confirmado: ${esc(peso(sumaConfirmada))} de ${esc(peso(p.monto_estimado))} estimados.</p>`
-        : sinConfirmar.length > 0
-          ? `<p class="adm-nota">Al continuar se confirmará el pago ya registrado: ${esc(sinConfirmar.map((x) => `${x.concepto} (${peso(x.monto)})`).join('; '))}.</p>`
-          : `<div class="adm-campo">
-              <label for="c-concepto">Concepto del pago</label>
-              <input id="c-concepto" name="concepto" maxlength="120" required value="${esc(previo.concepto ?? 'Inscripción, ropa y primera mensualidad')}" />
-            </div>
-            <div class="adm-campo">
-              <label for="c-monto">Monto recibido, en pesos</label>
-              <input id="c-monto" name="monto" type="number" min="1" step="1" inputmode="numeric" required value="${esc(previo.monto ?? String(Math.max(p.monto_estimado, 0) || ''))}" aria-describedby="c-monto-ayuda" />
-              <p class="adm-ayuda" id="c-monto-ayuda">Se propone el monto estimado de la preinscripción. Corrígelo si la familia transfirió otro valor.</p>
-            </div>`;
-
-    const { origen, opciones } = equipo ? this.opcionesHorario(equipo) : { origen: 'ninguno' as const, opciones: [] };
-    const horarioHtml =
-      opciones.length === 0
-        ? '<p class="adm-alerta">Este equipo no tiene horario definido en el contenido oficial: coordina el día y la hora por WhatsApp.</p>'
-        : `<div class="adm-campo">
-            <label for="c-horario">Horario de la evaluación</label>
-            <select id="c-horario" name="horario" aria-describedby="c-horario-ayuda">${opciones
-              .map((o) => `<option value="${esc(o.jornadaId ?? '')}"${previo.horario === (o.jornadaId ?? '') ? ' selected' : ''}>${esc(o.texto)}</option>`)
-              .join('')}</select>
-            <p class="adm-ayuda" id="c-horario-ayuda">${
-              origen === 'jornadas'
-                ? 'Son las prácticas generales de evaluación abiertas para este atleta. Desde la semana siguiente la evaluación será en el horario habitual del equipo.'
-                : 'Ya no quedan jornadas generales vigentes: la evaluación es en el horario habitual del equipo.'
-            }</p>
-          </div>`;
-
-    const enviada = p.evaluacion_enviada_en
-      ? `<p class="adm-alerta">Correo enviado el ${esc(fechaHora(p.evaluacion_enviada_en))} a ${esc(p.contacto_correo)}: ${esc(p.evaluacion_horario ?? '')}.</p>`
-      : '';
-    const cancelada = p.estado === 'cancelada';
-    cont.innerHTML = `
-      <p class="adm-tenue">Un solo paso: confirma el equipo (por lo general, el que sugiere el sistema), registra el pago y la familia recibe por correo el equipo, el horario y el enlace para completar la ficha.</p>
-      ${enviada}
-      ${cancelada ? '<p class="adm-alerta">La postulación está cancelada: no se envía el horario.</p>' : ''}
-      <form data-evaluacion-form novalidate>
-        <div class="adm-campo">
-          <label for="c-equipo">Equipo</label>
-          <select id="c-equipo" name="equipo">
-            <option value=""${equipo ? '' : ' selected'}>Selecciona un equipo</option>
-            ${sugeridos.length ? `<optgroup label="Sugeridos por el sistema">${sugeridos.map((e) => opcion(e.nombre)).join('')}</optgroup>` : ''}
-            <optgroup label="${sugeridos.length ? 'Otros equipos' : 'Equipos'}">${otros.map((e) => opcion(e.nombre)).join('')}</optgroup>
-          </select>
-        </div>
-        ${horarioHtml}
-        ${pagoHtml}
-        <div class="adm-aviso" data-aviso-evaluacion role="status" aria-live="polite" hidden></div>
-        <button type="submit" class="adm-btn adm-btn--primario" data-enviar-evaluacion ${cancelada || opciones.length === 0 || !equipo ? 'disabled' : ''}>${
-          p.evaluacion_enviada_en ? 'Reenviar correo' : confirmados.length > 0 ? 'Asignar equipo y enviar correo' : 'Confirmar pago y enviar correo'
-        }</button>
-      </form>`;
-  }
-
-  private async enviarEvaluacion(): Promise<void> {
-    const aviso = consulta<HTMLElement>('[data-aviso-evaluacion]');
-    const equipo = consulta<HTMLSelectElement>('#c-equipo').value;
-    if (!equipo) return avisar(aviso, 'error', 'Selecciona el equipo.');
-    const horarioSel = this.raiz.querySelector<HTMLSelectElement>('#c-horario');
-    if (!horarioSel) return avisar(aviso, 'error', 'Este equipo no tiene horario definido: coordina el día y la hora por WhatsApp.');
-    const jornadaId = horarioSel.value || null;
-    const textoHorario = horarioSel.selectedOptions[0]?.textContent ?? '';
-
-    const confirmados = this.pagos.filter((x) => x.confirmado_en);
-    const sinConfirmar = this.pagos.filter((x) => !x.confirmado_en);
-    let nuevoPago: { concepto: string; monto: number } | null = null;
-    if (confirmados.length === 0 && sinConfirmar.length === 0) {
-      const concepto = consulta<HTMLInputElement>('#c-concepto').value.trim();
-      const montoTxt = consulta<HTMLInputElement>('#c-monto').value.trim();
-      const monto = Number(montoTxt);
-      if (!concepto) return avisar(aviso, 'error', 'Escribe el concepto del pago.');
-      if (montoTxt === '' || !Number.isInteger(monto) || monto < 1) return avisar(aviso, 'error', 'El monto debe ser un número entero de pesos mayor que cero, sin puntos ni signos.');
-      nuevoPago = { concepto, monto };
-    }
-
-    const accionPago = confirmados.length > 0 ? '' : nuevoPago ? `se registrará y confirmará un pago de ${peso(nuevoPago.monto)}, ` : 'se confirmará el pago registrado, ';
-    if (!window.confirm(`Al continuar ${accionPago}el equipo será ${equipo} y se enviará un correo a ${this.p.contacto_correo} con el horario «${textoHorario}» y el enlace de la ficha. ¿Continuar?`)) return;
-
-    const liberar = ocupar(consulta<HTMLButtonElement>('[data-enviar-evaluacion]'), 'Procesando…');
-    const hecho: string[] = [];
-    try {
-      if (confirmados.length === 0) {
-        if (nuevoPago) this.pagos.push(await this.ctx.repo.crearPago(this.p.id, nuevoPago.concepto, nuevoPago.monto));
-        for (const pago of this.pagos.filter((x) => !x.confirmado_en)) {
-          const i = this.pagos.findIndex((x) => x.id === pago.id);
-          this.pagos[i] = await this.ctx.repo.confirmarPago(pago.id, this.ctx.usuario.id);
-        }
-        hecho.push('pago confirmado');
-      }
-      const cambios: CambiosPostulacion = {};
-      if (equipo !== this.p.equipo_asignado) cambios.equipo_asignado = equipo;
-      const siguiente = estadoTrasConfirmarPago(this.p.estado);
-      if (siguiente) cambios.estado = siguiente;
-      const { notas, promo } = this.valoresForm();
-      if (promo !== this.p.promocion_validada) cambios.promocion_validada = promo;
-      if (notas !== (this.p.notas_coach || null)) cambios.notas_coach = notas;
-      if (Object.keys(cambios).length > 0) {
-        this.p = await this.ctx.repo.actualizarPostulacion(this.p.id, cambios, this.p.actualizado_en);
-        hecho.push('equipo asignado');
-      }
-      await this.ctx.repo.enviarCorreoEvaluacion(this.p.id, jornadaId);
-      await this.refrescar();
-      avisar(consulta<HTMLElement>('[data-aviso-evaluacion]'), 'ok', `Listo: ${hecho.length ? hecho.join(', ') + ' y ' : ''}correo enviado a ${this.p.contacto_correo}.`);
-    } catch (e) {
-      await this.refrescar().catch(() => undefined);
-      const razon = e instanceof ErrorAdmin ? e.message : 'No se pudo completar el envío.';
-      const previo = hecho.length ? ` Ya quedó hecho: ${hecho.join(', ')}.` : '';
-      avisar(consulta<HTMLElement>('[data-aviso-evaluacion]'), 'error', `${razon}${previo}`);
-    } finally {
-      liberar();
-    }
-  }
-
-  /** Vuelve a leer la postulación y sus pagos, sin perder lo que se escribió en las notas o la promoción. */
-  private async refrescar(): Promise<void> {
-    const { notas, promo } = this.valoresForm();
-    const sucioAntes = notas !== (this.p.notas_coach || null) || promo !== this.p.promocion_validada;
-    const [fresca, pagos] = await Promise.all([this.ctx.repo.obtenerPostulacion(this.p.codigo), this.ctx.repo.listarPagos(this.p.id)]);
-    if (fresca) this.p = fresca;
-    this.pagos = pagos;
-    this.pintarGestion();
-    if (sucioAntes) {
-      consulta<HTMLTextAreaElement>('#g-notas').value = notas ?? '';
-      consulta<HTMLSelectElement>('#g-promo').value = promo ?? '';
-      this.actualizarSucio();
-    }
-    this.pintarPagos();
-  }
-
-  private htmlEdicion(): string {
-    const p = this.p;
-    const campo = (nombre: string, titulo: string, valor: string, tipo = 'text') => '<div class="adm-campo"><label for="ed-' + nombre + '">' + esc(titulo) + '</label><input required id="ed-' + nombre + '" name="' + nombre + '" type="' + tipo + '" value="' + esc(valor) + '" /></div>';
-    const select = (nombre: string, titulo: string, actual: string, opciones: [string, string][]) => '<div class="adm-campo"><label for="ed-' + nombre + '">' + esc(titulo) + '</label><select required id="ed-' + nombre + '" name="' + nombre + '">' + opciones.map(([v,t]) => '<option value="' + esc(v) + '"' + (actual === v ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></div>';
-    return '<section class="adm-tarjeta"><h2 class="adm-h2">Editar datos de preinscripción</h2><p class="adm-tenue">Conserva el código, el estado y los pagos. Si cambia la edad o el sexo se revisan equipos, montos y evaluación.</p>' +
-      '<details><summary>Editar atleta y apoderado</summary><form data-edicion>' +
-      campo('atletaNombre', 'Nombre del atleta', p.atleta_nombre) + campo('atletaApellido', 'Apellido del atleta', p.atleta_apellido) +
-      campo('fechaNacimiento', 'Fecha de nacimiento', p.fecha_nacimiento, 'date') + '<p class="adm-ayuda" data-edad-edicion></p>' +
-      select('sexo', 'Sexo', p.sexo, [['dama','Dama'],['varon','Varón'],['otro','Otro']]) + campo('comuna', 'Comuna', p.comuna) +
-      campo('contactoNombre', 'Nombre del contacto', p.contacto_nombre) +
-      select('contactoParentesco', 'Parentesco', p.contacto_parentesco ?? '', [['','Selecciona'],['madre','Madre'],['padre','Padre'],['tutor','Tutor/a'],['otro','Otro'],['propio','Contacto propio']]) +
-      campo('contactoTelefono', 'Teléfono', p.contacto_telefono, 'tel') + campo('contactoCorreo', 'Correo electrónico', p.contacto_correo, 'email') +
-      '<label><input type="checkbox" name="enviarCorreo" ' + (p.estado === 'cancelada' ? 'disabled' : 'checked') + ' /> Enviar correo actualizado al contacto</label><p class="adm-ayuda">La jornada incompatible queda pendiente de coordinación. El correo reemplaza al anterior.</p><button type="submit" class="adm-btn adm-btn--primario" data-editar-guardar>Guardar cambios</button></form></details>' +
-      '<button type="button" class="adm-btn" data-reenviar-correo ' + (p.estado === 'cancelada' ? 'disabled' : '') + '>Reenviar correo de confirmación</button><div class="adm-aviso" data-aviso-edicion role="status" aria-live="polite" hidden></div></section>';
   }
 
   private conectarEdicion(): void {
     const form = document.querySelector<HTMLFormElement>('[data-edicion]');
     if (!form || !this.ctx.repo.editarDatosPostulacion) return;
-    const aviso = consulta<HTMLElement>('[data-aviso-edicion]');
     const fecha = consulta<HTMLInputElement>('#ed-fechaNacimiento');
     const mostrarEdad = () => {
       const edad = edadTemporada(fecha.value);
-      fecha.setCustomValidity(edad !== null && edad < EDAD_MIN_INGRESO ? 'La edad mínima es 4 años durante 2027.' : '');
-      consulta('[data-edad-edicion]').textContent = edad === null ? 'Indica una fecha válida.' : 'Edad en 2027: ' + edad + ' años' + (edad < EDAD_MIN_INGRESO ? ' (mínimo 4)' : '');
+      fecha.setCustomValidity(edad !== null && edad < EDAD_MIN_INGRESO ? `La edad mínima es ${EDAD_MIN_INGRESO} años durante 2027.` : '');
+      consulta('[data-edad-edicion]').textContent = edad === null ? 'Indica una fecha válida.' : `Edad en 2027: ${edad} años${edad < EDAD_MIN_INGRESO ? ` (mínimo ${EDAD_MIN_INGRESO})` : ''}`;
     };
     fecha.addEventListener('input', mostrarEdad);
     mostrarEdad();
-    const clave = 'huracan-edicion-' + this.p.id;
+    const clave = `huracan-edicion-${this.p.id}`;
     try {
       const msg = sessionStorage.getItem(clave);
-      if (msg) { sessionStorage.removeItem(clave); avisar(aviso, msg.startsWith('Atención') ? 'error' : 'ok', msg); }
-    } catch { /* sin almacenamiento */ }
-    const ejecutar = async (accion: 'editar' | 'reenviar', boton: HTMLButtonElement, datos?: Record<string,string>, enviarCorreo = false) => {
-      if (this.esSucio()) return avisar(aviso, 'error', 'Guarda primero los cambios de Gestión del coach.');
-      const destino = datos?.['contactoCorreo'] ?? this.p.contacto_correo;
-      if ((accion === 'reenviar' || enviarCorreo) && !window.confirm('¿Confirmas el envío del correo a ' + destino + '?')) return;
-      const guardar = consulta<HTMLButtonElement>('[data-editar-guardar]');
-      const reenviar = consulta<HTMLButtonElement>('[data-reenviar-correo]');
-      const liberar = ocupar(boton, 'Procesando…');
-      guardar.disabled = true; reenviar.disabled = true;
-      try {
-        const r = await this.ctx.repo.editarDatosPostulacion!({ id: this.p.id, version: this.p.actualizado_en, accion, ...(datos ? { datos } : {}), enviarCorreo });
-        const mensaje = (r.correoEnviado === false ? 'Atención: ' : '') + (r.guardado ? 'Datos guardados. ' : '') + (r.correoEnviado === true ? 'Correo aceptado por Resend.' : r.correoEnviado === false ? 'No se pudo enviar el correo. Puedes reenviarlo sin volver a guardar.' : '') + (r.jornadaPendiente ? ' Evaluación pendiente de coordinación.' : '');
-        if (r.guardado) {
-          try { sessionStorage.setItem(clave, mensaje); } catch { window.alert(mensaje); }
-          this.saliendo = true; location.reload();
-        } else avisar(aviso, r.correoEnviado === false ? 'error' : 'ok', mensaje);
-      } catch (e) {
-        if (e instanceof ErrorAdmin && e.tipo === 'conflicto') this.avisarConflicto(aviso, e.message);
-        else avisar(aviso, 'error', e instanceof ErrorAdmin ? e.message : 'No se pudo completar la operación. Recarga la ficha antes de reintentar.');
-      } finally { liberar(); guardar.disabled = false; reenviar.disabled = this.p.estado === 'cancelada'; }
-    };
-    form.addEventListener('submit', e => {
+      if (msg) {
+        sessionStorage.removeItem(clave);
+        avisar(consulta('[data-aviso]'), msg.startsWith('Atención') ? 'error' : 'ok', msg);
+      }
+    } catch {
+      /* sin almacenamiento */
+    }
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!form.reportValidity()) return;
       const fd = new FormData(form);
-      const datos: Record<string,string> = {};
-      for (const nombre of ['atletaNombre','atletaApellido','fechaNacimiento','sexo','comuna','contactoNombre','contactoParentesco','contactoTelefono','contactoCorreo']) datos[nombre] = String(fd.get(nombre) ?? '');
-      void ejecutar('editar', consulta<HTMLButtonElement>('[data-editar-guardar]'), datos, fd.has('enviarCorreo'));
-    });
-    consulta<HTMLButtonElement>('[data-reenviar-correo]').addEventListener('click', e => void ejecutar('reenviar', e.currentTarget as HTMLButtonElement));
-  }
-
-  /* ── Eliminar (solo jefatura; RLS lo vuelve a exigir) ────────── */
-
-  private htmlEliminar(): string {
-    return `<section class="adm-tarjeta adm-peligro" aria-labelledby="d-eliminar">
-            <h2 id="d-eliminar" class="adm-h2">Eliminar inscripción</h2>
-            <p class="adm-tenue">Borra la inscripción y sus pagos de forma definitiva. Úsalo solo para pruebas o duplicados: no se puede deshacer.</p>
-            <button type="button" class="adm-btn adm-btn--peligro" data-eliminar-abrir>Eliminar esta inscripción</button>
-            <div class="adm-aviso" data-aviso-eliminar role="alert" hidden></div>
-          </section>`;
-  }
-
-  private conectarEliminar(): void {
-    const abrir = document.querySelector<HTMLButtonElement>('[data-eliminar-abrir]');
-    if (!abrir) return;
-    const aviso = consulta<HTMLElement>('[data-aviso-eliminar]');
-    abrir.addEventListener('click', async () => {
-      if (!window.confirm(`¿Eliminar definitivamente la inscripción ${this.p.codigo} de ${nombreAtleta(this.p)} y sus pagos? No se puede deshacer.`)) return;
-      const liberar = ocupar(abrir, 'Eliminando…');
+      const datos: Record<string, string> = {};
+      for (const n of ['atletaNombre', 'atletaApellido', 'fechaNacimiento', 'sexo', 'comuna', 'contactoNombre', 'contactoParentesco', 'contactoTelefono', 'contactoCorreo']) datos[n] = String(fd.get(n) ?? '');
+      const enviarCorreo = fd.has('enviarCorreo');
+      const liberar = ocupar(consulta<HTMLButtonElement>('[data-editar-guardar]'), 'Guardando…');
       try {
-        await this.ctx.repo.eliminarPostulacion(this.p.id);
-        this.saliendo = true;
-        location.replace(`/admin/postulaciones${leerFiltrosGuardados()}`);
+        const r = await this.ctx.repo.editarDatosPostulacion!({ id: this.p.id, version: this.p.actualizado_en, accion: 'editar', datos, enviarCorreo });
+        const mensaje = `${r.correoEnviado === false ? 'Atención: ' : ''}${r.guardado ? 'Datos guardados. ' : ''}${r.correoEnviado === true ? 'Correo enviado a la familia.' : r.correoEnviado === false ? 'No se pudo enviar el correo.' : ''}`;
+        try {
+          sessionStorage.setItem(clave, mensaje);
+        } catch {
+          window.alert(mensaje);
+        }
+        location.reload();
       } catch (err) {
         liberar();
-        avisar(aviso, 'error', err instanceof ErrorAdmin ? err.message : 'No se pudo eliminar la inscripción.');
+        this.manejarError(err, consulta('[data-aviso]'), 'No se pudieron guardar los datos.');
       }
     });
   }
 
-  /* ── Gestión ──────────────────────────────────────────────── */
-
-  /** Repinta solo el estado (select, ayuda, insignia y fecha), conservando lo que la persona haya elegido y no guardado. */
-  private pintarEstado(previo?: { estadoAnterior: Estado; elegido: string }): void {
-    const { p } = this;
-    const estados: Estado[] = [p.estado, ...transicionesDesde(p.estado)];
-    const orden = (e: Estado) => ESTADOS.indexOf(e);
-    estados.sort((a, b) => orden(a) - orden(b));
-    const select = consulta<HTMLSelectElement>('#g-estado');
-    select.innerHTML = estados
-      .map((e) => `<option value="${e}"${e === p.estado ? ' selected' : ''}>${esc(ETIQUETA_ESTADO[e])}${e === p.estado ? ' (actual)' : ''}</option>`)
-      .join('');
-    /* Si la persona había elegido otro estado distinto del que tenía la ficha, se respeta cuando sigue siendo válido. */
-    if (previo && previo.elegido !== previo.estadoAnterior && estados.includes(previo.elegido as Estado)) select.value = previo.elegido;
-    consulta('#g-estado-ayuda').textContent =
-      p.estado === 'cancelada'
-        ? 'Una postulación cancelada solo se puede reactivar como preinscrita. Revisa que la jornada tenga cupo.'
-        : p.estado === 'preinscrita' || p.estado === 'pago_informado'
-          ? 'Pago informado: la familia avisó que pagó, sin verificar. Pago confirmado: tú verificaste el pago; al elegirlo y guardar, el sistema registra el pago, asigna el equipo y envía el correo con el horario y la ficha.'
-        : p.jornada_id
-          ? 'Cancelar libera el cupo de la jornada de evaluación.'
-          : 'Solo se muestran los estados a los que se puede pasar desde el actual.';
-    consulta('[data-insignia]').innerHTML = insignia(p.estado);
-    consulta('[data-actualizada]').textContent = fechaHora(p.actualizado_en);
+  private repintar(): void {
+    this.pintarCabecera();
+    this.pintarCobros();
+    this.pintarPagos();
+    this.pintarFicha();
+    activarPistas(this.raiz);
   }
 
-  private pintarGestion(): void {
-    const { p } = this;
-    this.pintarEstado();
-
-    const equipos = this.ctx.datos.equipos;
-    const sugeridos = equipos.filter((e) => p.equipos_sugeridos.includes(e.nombre));
-    const otros = equipos.filter((e) => !p.equipos_sugeridos.includes(e.nombre));
-    const opcion = (n: string) => `<option value="${esc(n)}"${p.equipo_asignado === n ? ' selected' : ''}>${esc(n)}</option>`;
-    const huerfano = p.equipo_asignado && !equipos.some((e) => e.nombre === p.equipo_asignado) ? opcion(p.equipo_asignado) : '';
-    consulta('#g-equipo').innerHTML = `<option value="">Sin asignar</option>${huerfano}
-      ${sugeridos.length ? `<optgroup label="Sugeridos por el sistema">${sugeridos.map((e) => opcion(e.nombre)).join('')}</optgroup>` : ''}
-      <optgroup label="${sugeridos.length ? 'Otros equipos' : 'Equipos'}">${otros.map((e) => opcion(e.nombre)).join('')}</optgroup>`;
-
-    const promos = this.ctx.datos.promociones;
-    const actual = p.promocion_validada ?? '';
-    const lista = actual && !promos.includes(actual) ? [actual, ...promos] : promos;
-    consulta('#g-promo').innerHTML = `<option value="">Ninguna</option>${lista.map((n) => `<option value="${esc(n)}"${n === actual ? ' selected' : ''}>${esc(n)}</option>`).join('')}`;
-
-    consulta<HTMLTextAreaElement>('#g-notas').value = p.notas_coach ?? '';
-    this.actualizarSucio();
-  }
-
-  /* ── Cambios sin guardar ──────────────────────────────────── */
-
-  private valoresForm() {
-    return {
-      estado: consulta<HTMLSelectElement>('#g-estado').value as Estado,
-      equipo: consulta<HTMLSelectElement>('#g-equipo').value || null,
-      promo: consulta<HTMLSelectElement>('#g-promo').value || null,
-      notas: consulta<HTMLTextAreaElement>('#g-notas').value.trim() || null,
-    };
-  }
-
-  private esSucio(): boolean {
-    const v = this.valoresForm();
-    const { p } = this;
-    return v.estado !== p.estado || v.equipo !== p.equipo_asignado || v.promo !== p.promocion_validada || v.notas !== (p.notas_coach || null);
-  }
-
-  private actualizarSucio(): void {
-    const sucio = this.esSucio();
-    consulta<HTMLElement>('[data-sucio]').hidden = !sucio;
-    consulta('[data-gestion]').classList.toggle('adm-form--sucio', sucio);
-  }
-
-  private avisarConflicto(aviso: HTMLElement, mensaje: string): void {
-    avisar(aviso, 'error', mensaje);
-    const recargar = document.createElement('button');
-    recargar.type = 'button';
-    recargar.className = 'adm-btn adm-btn--chico';
-    recargar.textContent = 'Recargar la ficha';
-    recargar.addEventListener('click', () => location.reload());
-    aviso.append(' ', recargar);
-  }
-
-  private async guardar(): Promise<void> {
-    const aviso = consulta<HTMLElement>('[data-aviso-gestion]');
-    const { estado, equipo, promo, notas } = this.valoresForm();
-
-    /* Para avisar si la jornada de una cancelada que se reactiva ya está llena. */
-    let jornada: { cupos: number | null; ocupados: number } | null = null;
-    const j = this.jornada;
-    if (this.p.estado === 'cancelada' && estado !== 'cancelada' && j) {
-      try {
-        jornada = { cupos: j.cupos, ocupados: (await this.ctx.repo.contarOcupacion())[j.id] ?? 0 };
-      } catch {
-        /* sin el dato no se avisa; no bloquea el guardado */
-      }
+  private manejarError(e: unknown, aviso: HTMLElement, generico: string): void {
+    if (e instanceof ErrorAdmin && e.tipo === 'conflicto') {
+      avisar(aviso, 'error', 'Otra persona modificó esta atleta mientras la tenías abierta.');
+      aviso.insertAdjacentHTML('beforeend', ' <button type="button" class="adm-btn adm-btn--chico" data-recargar>Recargar</button>');
+      return;
     }
-
-    /* Flujo simplificado (dic 2026): cambiar el estado solo guarda el estado; no registra pagos ni envía correos.
-       El correo con equipo y horario sigue disponible, a pedido, en su propio panel. */
-    const plan = planearGestion({ estadoActual: this.p.estado, estadoNuevo: estado, equipoAsignado: equipo, jornada });
-    if (plan.error) return avisar(aviso, 'error', plan.error);
-    if (plan.confirmacion && !window.confirm(plan.confirmacion)) return;
-
-    const cambios: CambiosPostulacion = {};
-    if (estado !== this.p.estado) cambios.estado = estado;
-    if (plan.equipoFinal !== this.p.equipo_asignado) cambios.equipo_asignado = plan.equipoFinal;
-    if (promo !== this.p.promocion_validada) cambios.promocion_validada = promo;
-    if (notas !== (this.p.notas_coach || null)) cambios.notas_coach = notas;
-    if (Object.keys(cambios).length === 0) return avisar(aviso, 'info', 'No hay cambios que guardar.');
-
-    const liberar = ocupar(consulta<HTMLButtonElement>('[data-guardar]'), 'Guardando…');
-    try {
-      this.p = await this.ctx.repo.actualizarPostulacion(this.p.id, cambios, this.p.actualizado_en);
-      this.pintarGestion();
-      this.pintarPagos();
-      this.pintarEvaluacion();
-      avisar(aviso, 'ok', plan.aviso ? `Cambios guardados. Atención: ${plan.aviso}` : 'Cambios guardados.');
-    } catch (e) {
-      if (e instanceof ErrorAdmin && e.tipo === 'conflicto') this.avisarConflicto(aviso, e.message);
-      else avisar(aviso, 'error', e instanceof ErrorAdmin ? e.message : 'No se pudieron guardar los cambios.');
-    } finally {
-      liberar();
-    }
-  }
-
-  /* ── Pagos ────────────────────────────────────────────────── */
-
-  private pintarPagos(): void {
-    const confirmados = this.pagos.filter((x) => x.confirmado_en);
-    const sumaConfirmada = confirmados.reduce((s, x) => s + x.monto, 0);
-    const sumaTotal = this.pagos.reduce((s, x) => s + x.monto, 0);
-    const cont = consulta('[data-pagos]');
-
-    const propuesta = confirmados.length > 0 ? estadoTrasConfirmarPago(this.p.estado) : null;
-    cont.innerHTML =
-      this.pagos.length === 0
-        ? '<p class="adm-vacio adm-vacio--corto">Aún no hay pagos registrados.</p>'
-        : `<div class="adm-tabla-contenedor" tabindex="0" role="region" aria-label="Pagos registrados"><table class="adm-tabla adm-tabla--compacta">
-            <thead><tr><th scope="col">Concepto</th><th scope="col">Monto</th><th scope="col">Estado</th></tr></thead>
-            <tbody>${this.pagos
-              .map(
-                (x) => `<tr><th scope="row">${esc(x.concepto)}${comprobante(x.comprobante_url)}</th>
-                <td>${esc(peso(x.monto))}</td>
-                <td>${x.confirmado_en ? `<span class="adm-insignia adm-insignia--pago_confirmado">Confirmado</span><span class="adm-tenue">${esc(fechaHora(x.confirmado_en))}</span>` : `<button type="button" class="adm-btn adm-btn--chico" data-confirmar="${esc(x.id)}">Confirmar pago</button>`}</td></tr>`,
-              )
-              .join('')}</tbody></table></div>
-            <p class="adm-nota">Confirmado: ${esc(peso(sumaConfirmada))} de ${esc(peso(this.p.monto_estimado))} estimados.</p>`;
-
-    if (propuesta) {
-      cont.insertAdjacentHTML(
-        'beforeend',
-        `<p class="adm-alerta">Ya hay un pago confirmado. <button type="button" class="adm-btn adm-btn--chico" data-pasar-confirmado>Pasar la postulación a «${esc(ETIQUETA_ESTADO[propuesta])}»</button></p>`,
-      );
-    }
-
-    activarPistas(cont);
-    const monto = consulta<HTMLInputElement>('#n-monto');
-    const concepto = consulta<HTMLInputElement>('#n-concepto');
-    if (!monto.value && !concepto.value) {
-      const restante = this.p.monto_estimado - sumaTotal;
-      if (restante > 0) {
-        monto.value = String(restante);
-        concepto.value = this.pagos.length === 0 ? 'Inscripción, ropa y primera mensualidad' : '';
-      }
-    }
-    this.pintarEvaluacion();
-  }
-
-  private async registrarPago(): Promise<void> {
-    const aviso = consulta<HTMLElement>('[data-aviso-pago]');
-    const concepto = consulta<HTMLInputElement>('#n-concepto');
-    const monto = consulta<HTMLInputElement>('#n-monto');
-    const texto = concepto.value.trim();
-    const valor = Number(monto.value);
-    if (!texto) return avisar(aviso, 'error', 'Escribe el concepto del pago.');
-    if (monto.value.trim() === '' || !Number.isInteger(valor) || valor < 1) return avisar(aviso, 'error', 'El monto debe ser un número entero de pesos mayor que cero, sin puntos ni signos.');
-
-    const liberar = ocupar(consulta<HTMLButtonElement>('[data-registrar]'), 'Registrando…');
-    try {
-      this.pagos.push(await this.ctx.repo.crearPago(this.p.id, texto, valor));
-      concepto.value = '';
-      monto.value = '';
-      this.pintarPagos();
-      avisar(aviso, 'ok', 'Pago registrado. Falta confirmarlo cuando verifiques el comprobante.');
-    } catch (e) {
-      avisar(aviso, 'error', e instanceof ErrorAdmin ? e.message : 'No se pudo registrar el pago.');
-    } finally {
-      liberar();
-    }
-  }
-
-  private async confirmarPago(id: string, boton: HTMLButtonElement): Promise<void> {
-    const pago = this.pagos.find((x) => x.id === id);
-    if (!pago) return;
-    const aviso = consulta<HTMLElement>('[data-aviso-pago]');
-    if (!window.confirm(`¿Confirmar el pago «${pago.concepto}» por ${peso(pago.monto)}? Esta acción queda registrada a tu nombre.`)) return;
-    const liberar = ocupar(boton, 'Confirmando…');
-    try {
-      const i = this.pagos.findIndex((x) => x.id === id);
-      this.pagos[i] = await this.ctx.repo.confirmarPago(id, this.ctx.usuario.id);
-      this.pintarPagos();
-      avisar(aviso, 'ok', 'Pago confirmado.');
-      /* El botón pulsado ya no existe: el foco pasa al siguiente pago por confirmar o, si no hay, al aviso. */
-      const siguiente = this.raiz.querySelector<HTMLButtonElement>('[data-pagos] [data-confirmar]');
-      if (siguiente) siguiente.focus();
-      else enfocarAviso(aviso);
-    } catch (e) {
-      liberar();
-      avisar(aviso, 'error', e instanceof ErrorAdmin ? e.message : 'No se pudo confirmar el pago.');
-      if (e instanceof ErrorAdmin && e.tipo === 'conflicto') {
-        /* Otra persona ya lo confirmó: se muestra el estado real. */
-        this.pagos = await this.ctx.repo.listarPagos(this.p.id).catch(() => this.pagos);
-        this.pintarPagos();
-        enfocarAviso(aviso);
-      }
-    }
-  }
-
-  private async pasarAConfirmado(boton: HTMLButtonElement): Promise<void> {
-    const aviso = consulta<HTMLElement>('[data-aviso-pago]');
-    const liberar = ocupar(boton, 'Guardando…');
-    const previo = { estadoAnterior: this.p.estado, elegido: consulta<HTMLSelectElement>('#g-estado').value };
-    try {
-      this.p = await this.ctx.repo.actualizarPostulacion(this.p.id, { estado: 'pago_confirmado' }, this.p.actualizado_en);
-      /* Solo se actualiza el estado: el formulario de gestión conserva notas, equipo y promoción sin guardar. */
-      this.pintarEstado(previo);
-      this.actualizarSucio();
-      this.pintarPagos();
-      avisar(aviso, 'ok', 'La postulación pasó a «Pago confirmado».');
-      enfocarAviso(aviso);
-    } catch (e) {
-      liberar();
-      if (e instanceof ErrorAdmin && e.tipo === 'conflicto') this.avisarConflicto(aviso, e.message);
-      else avisar(aviso, 'error', e instanceof ErrorAdmin ? e.message : 'No se pudo cambiar el estado.');
-    }
+    avisar(aviso, 'error', e instanceof ErrorAdmin ? e.message : generico);
   }
 
   private conectar(): void {
-    const form = consulta<HTMLFormElement>('[data-gestion]');
-    form.addEventListener('input', () => this.actualizarSucio());
-    form.addEventListener('change', () => this.actualizarSucio());
-
-    /* Aviso del navegador al cerrar o recargar con cambios sin guardar. */
-    window.addEventListener('beforeunload', (e) => {
-      if (this.saliendo || !this.esSucio()) return;
-      e.preventDefault();
-      e.returnValue = '';
+    this.raiz.addEventListener('click', (e) => {
+      const el = e.target as HTMLElement;
+      const boton = el.closest<HTMLButtonElement>('button');
+      if (!boton || boton.disabled) return;
+      if (boton.dataset['fichaCanal']) return void this.entregarFicha(boton.dataset['fichaCanal'] as 'correo' | 'whatsapp' | 'enlace', boton);
+      if (boton.dataset['anular']) return void this.anularPago(boton.dataset['anular'], boton);
+      if (boton.hasAttribute('data-recargar')) return location.reload();
+      if (boton.hasAttribute('data-editar-cobros')) return this.abrirEditorCobros();
+      if (boton.hasAttribute('data-cancelar-pago')) {
+        consulta<HTMLFormElement>('[data-form-pago]').hidden = true;
+        return consulta<HTMLButtonElement>('[data-accion="pago"]').focus();
+      }
+      switch (boton.dataset['accion']) {
+        case 'pago':
+          return this.abrirFormPago();
+        case 'editar': {
+          const caja = consulta<HTMLDetailsElement>('[data-edicion-caja]');
+          caja.open = true;
+          caja.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+          return consulta<HTMLInputElement>('#ed-atletaNombre').focus();
+        }
+        case 'pdf':
+          return void abrirFichaPdf(this.ctx.repo, this.p, boton, consulta('[data-aviso]'));
+        case 'baja':
+          return void this.cambiarBaja(true, boton);
+        case 'reactivar':
+          return void this.cambiarBaja(false, boton);
+      }
     });
-
-    const volver = document.querySelector<HTMLAnchorElement>('[data-volver]');
-    if (volver) {
-      volver.href = `/admin/postulaciones${leerFiltrosGuardados()}`;
-      volver.addEventListener('click', (e) => {
-        if (!this.esSucio()) return;
-        if (window.confirm('Hay cambios sin guardar en la gestión. Si vuelves ahora se perderán. ¿Volver de todos modos?')) this.saliendo = true;
-        else e.preventDefault();
-      });
-    }
-
-    this.conectarEliminar();
+    this.raiz.addEventListener('change', (e) => {
+      const el = e.target as HTMLElement;
+      if (el.matches('[data-equipo]')) void this.cambiarEquipo(el as HTMLSelectElement);
+    });
+    this.raiz.addEventListener('submit', (e) => {
+      const form = e.target as HTMLFormElement;
+      if (form.matches('[data-form-pago]')) {
+        e.preventDefault();
+        void this.registrarPago();
+      } else if (form.matches('[data-form-notas]')) {
+        e.preventDefault();
+        void this.guardarNota(form);
+      }
+    });
     this.conectarEdicion();
-
-    consulta<HTMLFormElement>('[data-gestion]').addEventListener('submit', (e) => {
-      e.preventDefault();
-      void this.guardar();
-    });
-    consulta<HTMLFormElement>('[data-pago-nuevo]').addEventListener('submit', (e) => {
-      e.preventDefault();
-      void this.registrarPago();
-    });
-    consulta<HTMLButtonElement>('[data-ficha-pdf]').addEventListener('click', (e) => {
-      void abrirFichaPdf(this.ctx.repo, this.p, e.currentTarget as HTMLButtonElement, consulta('[data-aviso-pdf]'));
-    });
-    consulta('[data-ficha]').addEventListener('click', (e) => {
-      const boton = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-ficha-canal]');
-      if (boton) void this.entregarFicha(boton.getAttribute('data-ficha-canal') as 'correo' | 'whatsapp' | 'enlace', boton);
-    });
-    consulta('[data-evaluacion]').addEventListener('change', (e) => {
-      if ((e.target as HTMLElement).id !== 'c-equipo') return;
-      this.pintarEvaluacion();
-      consulta<HTMLSelectElement>('#c-equipo').focus();
-    });
-    consulta('[data-evaluacion]').addEventListener('submit', (e) => {
-      e.preventDefault();
-      void this.enviarEvaluacion();
-    });
-    consulta('[data-pagos]').addEventListener('click', (e) => {
-      const destino = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
-      if (!destino) return;
-      if (destino.dataset['confirmar']) void this.confirmarPago(destino.dataset['confirmar'], destino);
-      else if (destino.hasAttribute('data-pasar-confirmado')) void this.pasarAConfirmado(destino);
-    });
   }
 }
 

@@ -1,4 +1,7 @@
 ---
+/* Grilla de postulaciones: pantalla de inicio del CRM (18 dic 2026).
+   Una fila por atleta con lo que el head coach necesita ver de un vistazo: cuándo se preinscribió,
+   estado, equipo, pago y ficha. Todas las acciones están en el detalle de cada atleta. */
 import Admin from '../../../layouts/Admin.astro';
 ---
 
@@ -11,8 +14,8 @@ import Admin from '../../../layouts/Admin.astro';
       <button type="button" class="adm-btn" data-actualizar>Actualizar</button>
     </div>
 
-    <form class="adm-filtros" data-filtros role="search" aria-label="Filtrar postulaciones">
-      <div class="adm-campo adm-campo--busqueda">
+    <form class="adm-filtros crm-filtros" data-filtros role="search" aria-label="Filtrar postulaciones">
+      <div class="adm-campo crm-filtros__buscar">
         <label for="f-q">Buscar por nombre o código</label>
         <input id="f-q" name="q" type="search" autocomplete="off" placeholder="Ana Pérez o HUR-4K7P2X" />
       </div>
@@ -21,19 +24,19 @@ import Admin from '../../../layouts/Admin.astro';
         <select id="f-estado" name="estado"></select>
       </div>
       <div class="adm-campo">
-        <label for="f-jornada">Jornada</label>
-        <select id="f-jornada" name="jornada"></select>
+        <label for="f-equipo">Equipo</label>
+        <select id="f-equipo" name="equipo"></select>
       </div>
       <div class="adm-campo">
-        <label for="f-programa">Programa</label>
-        <select id="f-programa" name="programa"></select>
+        <label for="f-pago">Pago</label>
+        <select id="f-pago" name="pago"></select>
       </div>
       <div class="adm-campo">
         <label for="f-ficha">Ficha</label>
         <select id="f-ficha" name="ficha"></select>
       </div>
       <div class="adm-campo">
-        <label for="f-orden">Orden por fecha</label>
+        <label for="f-orden">Orden</label>
         <select id="f-orden" name="orden">
           <option value="recientes">Más recientes primero</option>
           <option value="antiguas">Más antiguas primero</option>
@@ -43,7 +46,6 @@ import Admin from '../../../layouts/Admin.astro';
     </form>
 
     <p class="adm-resumen-lista" data-conteo role="status" aria-live="polite"></p>
-    <div class="adm-aviso" data-aviso-lista role="status" aria-live="polite" hidden></div>
     <div data-lista></div>
   </div>
 

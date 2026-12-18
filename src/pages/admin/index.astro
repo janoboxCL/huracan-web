@@ -1,59 +1,12 @@
 ---
-/* Bandeja del head coach (flujo simplificado, dic 2026): pantalla de inicio del CRM.
-   Pensada para el celular: buscar por código, inscribir con un toque, enviar la ficha por WhatsApp. */
+/* Inicio del CRM: la grilla de postulaciones (desde el 18 dic 2026). Se conserva /admin para el
+   ingreso y los enlaces guardados; los filtros que traiga la dirección pasan a la grilla. */
 import Admin from '../../layouts/Admin.astro';
 ---
 
-<Admin titulo="Bandeja" activo="bandeja">
-  <div class="adm-aviso adm-aviso--info" data-carga role="status">Verificando sesión…</div>
-
-  <div data-contenido hidden class="bnd">
-    <div class="adm-titulo-fila">
-      <h1 class="adm-titulo">Bandeja</h1>
-      <button type="button" class="adm-btn adm-btn--chico" data-actualizar>Actualizar</button>
-    </div>
-
-    <div class="bnd-pestanas" role="tablist" aria-label="Vistas de la bandeja">
-      <button type="button" role="tab" id="t-pendientes" aria-controls="bnd-panel" data-vista="pendientes" aria-selected="true">Pendientes <span data-cuenta="pendientes"></span></button>
-      <button type="button" role="tab" id="t-inscritas" aria-controls="bnd-panel" data-vista="inscritas" aria-selected="false" tabindex="-1">Inscritas <span data-cuenta="inscritas"></span></button>
-      <button type="button" role="tab" id="t-ficha" aria-controls="bnd-panel" data-vista="ficha" aria-selected="false" tabindex="-1">Ficha por enviar <span data-cuenta="ficha"></span></button>
-      <button type="button" role="tab" id="t-no-siguio" aria-controls="bnd-panel" data-vista="no-siguio" aria-selected="false" tabindex="-1">No siguió <span data-cuenta="no-siguio"></span></button>
-    </div>
-
-    <div class="bnd-herramientas">
-      <div class="adm-campo bnd-buscar">
-        <label for="b-q" class="solo-lectores">Buscar por código o nombre</label>
-        <input id="b-q" type="search" autocomplete="off" autocapitalize="characters" enterkeyhint="search" placeholder="Buscar código o nombre" />
-      </div>
-      <div class="adm-campo bnd-filtro">
-        <label for="b-equipo" class="solo-lectores" data-etiqueta-filtro>Equipo sugerido</label>
-        <select id="b-equipo"></select>
-      </div>
-    </div>
-
-    <div class="bnd-panel" id="bnd-panel" role="tabpanel" aria-labelledby="t-pendientes" tabindex="-1">
-      <div class="bnd-seleccion-fila" data-fila-seleccion>
-        <label class="bnd-casilla"><input type="checkbox" data-todas /> <span data-texto-todas>Seleccionar todas</span></label>
-        <p class="bnd-conteo" data-conteo role="status" aria-live="polite"></p>
-      </div>
-      <ul class="bnd-lista" role="list" data-lista></ul>
-    </div>
-
-    <div class="bnd-barra" data-barra hidden role="region" aria-label="Acciones con las seleccionadas">
-      <p class="bnd-barra__texto" data-barra-texto></p>
-      <div class="bnd-barra__acciones">
-        <label class="solo-lectores" for="b-equipo-masivo">Equipo para las seleccionadas</label>
-        <select id="b-equipo-masivo" class="bnd-select"></select>
-        <button type="button" class="adm-btn adm-btn--primario" data-masivo="inscribir">Inscribir</button>
-        <button type="button" class="adm-btn" data-masivo="no-siguio">No siguió</button>
-        <button type="button" class="adm-btn adm-btn--tenue" data-masivo="limpiar">Quitar selección</button>
-      </div>
-    </div>
-
-    <div class="bnd-toast" data-toast role="status" aria-live="polite" hidden></div>
-  </div>
-
+<Admin titulo="Postulaciones" activo="postulaciones">
+  <p class="adm-aviso adm-aviso--info" role="status">Abriendo postulaciones… Si no avanza, <a href="/admin/postulaciones">entra aquí</a>.</p>
   <script>
-    import '../../components/admin/bandeja.ts';
+    location.replace(`/admin/postulaciones${location.search}${location.hash}`);
   </script>
 </Admin>

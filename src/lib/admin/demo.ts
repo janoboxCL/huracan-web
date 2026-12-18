@@ -12,7 +12,7 @@ import { leerBanner, leerInscripciones } from './ajustes.ts';
 import { ErrorAdmin, MENSAJE_CONFLICTO } from './errores.ts';
 import { ocupacionPorJornada } from './jornadas.ts';
 import type { Repositorio } from './repositorio.ts';
-import type { Administrador, Ajustes, CambiosPostulacion, Estado, Ficha, JornadaAdmin, Pago, Postulacion } from './tipos.ts';
+import type { Administrador, Ajustes, CambiosPostulacion, Cobro, Concepto, Estado, Ficha, JornadaAdmin, Pago, Postulacion } from './tipos.ts';
 import {
   JORNADAS_INICIALES,
   evaluarPostulacion,
@@ -164,10 +164,10 @@ export function crearEstadoDemo({ equipos, precios }: DatosBase): Estado_ {
 
     const monto = principal?.total ?? 0;
     if (perfil.estado === 'pago_informado' && monto > 0) {
-      pagos.push({ id: `demo-pago-${i + 1}`, postulacion_id: id, concepto: 'Inscripción, ropa y primera mensualidad', monto, comprobante_url: null, confirmado_por: null, confirmado_en: null, creado_en: creado });
+      pagos.push({ id: `demo-pago-${i + 1}`, postulacion_id: id, concepto: 'Abono', monto, fecha: creado.slice(0, 10), medio: 'transferencia', cobro_id: null, nota: null, comprobante_url: null, confirmado_por: null, confirmado_en: null, creado_en: creado });
     }
     if (['pago_confirmado', 'evaluada', 'asignada'].includes(perfil.estado) && monto > 0) {
-      pagos.push({ id: `demo-pago-${i + 1}`, postulacion_id: id, concepto: 'Inscripción, ropa y primera mensualidad', monto, comprobante_url: null, confirmado_por: USUARIO_DEMO.id, confirmado_en: creado, creado_en: creado });
+      pagos.push({ id: `demo-pago-${i + 1}`, postulacion_id: id, concepto: 'Abono', monto, fecha: creado.slice(0, 10), medio: 'transferencia', cobro_id: null, nota: null, comprobante_url: null, confirmado_por: USUARIO_DEMO.id, confirmado_en: creado, creado_en: creado });
     }
   });
 
@@ -188,6 +188,11 @@ const esperar = (ms = 120) => new Promise<void>((r) => setTimeout(r, ms));
 export function crearRepositorioDemo(datos: DatosBase, almacen: Storage | null): Repositorio {
   let estado: Estado_ = crearEstadoDemo(datos);
   /* Las fichas de demostración viven solo en memoria: no se respaldan en sessionStorage. */
+  let cobrosDemo: Cobro[] = [];
+  let conceptosDemo: Concepto[] = [
+    ['Inscripción', 15000], ['Mensualidad', null], ['Vestimenta de entrenamiento · cuota 1', 25000], ['Vestimenta de entrenamiento · cuota 2', 25000],
+    ['Cinta de entrenamiento', 10000], ['Uniforme de competencia · cuota 1', 95000], ['Uniforme de competencia · cuota 2', 95000], ['Música de competencia', 45000],
+  ].map(([nombre, monto], i) => ({ id: `demo-concepto-${i}`, nombre: nombre as string, monto_defecto: monto as number | null, orden: (i + 1) * 10, activo: true }));
   const fichasDemo = new Map<string, Ficha>();
   try {
     const guardado = almacen?.getItem(CLAVE_ALMACEN);
@@ -334,7 +339,8 @@ export function crearRepositorioDemo(datos: DatosBase, almacen: Storage | null):
     },
     async crearPago(postulacionId, concepto, monto) {
       await esperar();
-      const pago: Pago = { id: `demo-pago-${Date.now()}`, postulacion_id: postulacionId, concepto, monto, comprobante_url: null, confirmado_por: null, confirmado_en: null, creado_en: new Date().toISOString() };
+      const ahora = new Date().toISOString();
+      const pago: Pago = { id: `demo-pago-${Date.now()}`, postulacion_id: postulacionId, concepto, monto, fecha: ahora.slice(0, 10), medio: 'transferencia', cobro_id: null, nota: null, comprobante_url: null, confirmado_por: null, confirmado_en: null, creado_en: ahora };
       estado.pagos.push(pago);
       guardar();
       return structuredClone(pago);
@@ -348,6 +354,51 @@ export function crearRepositorioDemo(datos: DatosBase, almacen: Storage | null):
       pago.confirmado_en = new Date().toISOString();
       guardar();
       return structuredClone(pago);
+    },
+
+    async registrarPago(nuevo, usuarioId) {
+      await esperar();
+      const ahora = new Date().toISOString();
+      const pago: Pago = { id: `demo-pago-${Date.now()}`, ...nuevo, nota: nuevo.nota ?? null, comprobante_url: null, confirmado_por: usuarioId, confirmado_en: ahora, creado_en: ahora };
+      estado.pagos.push(pago);
+      guardar();
+      return structuredClone(pago);
+    },
+    async anularPago(pagoId) {
+      await esperar();
+      estado.pagos = estado.pagos.filter((x) => x.id !== pagoId);
+      guardar();
+    },
+    async listarCobros(postulacionId) {
+      await esperar(60);
+      return structuredClone(cobrosDemo.filter((c) => c.postulacion_id === postulacionId).sort((a, b) => a.orden - b.orden));
+    },
+    async listarTodosLosCobros() {
+      await esperar(60);
+      return structuredClone(cobrosDemo);
+    },
+    async guardarCobros(postulacionId, lista) {
+      await esperar();
+      const ahora = new Date().toISOString();
+      const previos = new Map(cobrosDemo.filter((c) => c.postulacion_id === postulacionId).map((c) => [c.id, c]));
+      const nuevos: Cobro[] = lista.map((c, i) => ({ id: c.id ?? `demo-cobro-${Date.now()}-${i}`, postulacion_id: postulacionId, concepto: c.concepto, monto: c.monto, orden: c.orden, creado_en: (c.id && previos.get(c.id)?.creado_en) || ahora }));
+      cobrosDemo = [...cobrosDemo.filter((c) => c.postulacion_id !== postulacionId), ...nuevos];
+      const vigentes = new Set(nuevos.map((c) => c.id));
+      estado.pagos.forEach((p) => {
+        if (p.postulacion_id === postulacionId && p.cobro_id && !vigentes.has(p.cobro_id)) p.cobro_id = null;
+      });
+      return structuredClone(nuevos.sort((a, b) => a.orden - b.orden));
+    },
+    async listarConceptos() {
+      await esperar(60);
+      return structuredClone(conceptosDemo.sort((a, b) => a.orden - b.orden));
+    },
+    async guardarConcepto(c) {
+      await esperar();
+      if (conceptosDemo.some((x) => x.nombre.toLowerCase() === c.nombre.trim().toLowerCase() && x.id !== c.id)) throw new ErrorAdmin('Ya existe un concepto con ese nombre.', 'otro');
+      const guardado: Concepto = { id: c.id ?? `demo-concepto-${Date.now()}`, nombre: c.nombre.trim(), monto_defecto: c.monto_defecto, orden: c.orden, activo: c.activo };
+      conceptosDemo = [...conceptosDemo.filter((x) => x.id !== guardado.id), guardado];
+      return structuredClone(guardado);
     },
 
     async listarJornadas() {

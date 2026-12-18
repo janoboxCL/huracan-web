@@ -95,8 +95,8 @@ function htmlCorreo(d: DatosCorreo, p: { equipos: string; filas: FilaMonto[]; no
     : '';
   const equipos = p.sinEquipo
     ? bloque('Equipos sugeridos', parrafo('Por ahora no tenemos un equipo sugerido para estos datos. El head coach te orientará por WhatsApp.', 'margin:0'))
-    : bloque('Equipos sugeridos', parrafo(p.equipos, 'font-weight:bold;margin:0 0 6px') + parrafo('El head coach confirma el equipo final.', 'margin:0'));
-  const jornada = bloque('Evaluación', parrafo(lineaJornada(d), 'margin:0'));
+    : bloque('Equipos sugeridos (preliminares)', parrafo(p.equipos, 'font-weight:bold;margin:0 0 6px') + parrafo(AVISO_EQUIPOS, 'margin:0'));
+  const jornada = bloque('Primer entrenamiento', parrafo(lineaJornada(d), 'margin:0'));
   const llegar =
     d.comoLlegar && d.comoLlegar.length > 0
       ? bloque(
@@ -105,7 +105,7 @@ function htmlCorreo(d: DatosCorreo, p: { equipos: string; filas: FilaMonto[]; no
             d.comoLlegar.map((paso, k) => parrafo(`${k + 1}. ${paso}`, 'margin:0 0 4px')).join(''),
         )
       : '';
-  const montos = p.filas.length > 0 || p.notasMontos.length > 0 ? bloque('Montos', (p.filas.length > 0 ? tablaMontos(p.filas) : '') + p.notasMontos.map((n, k) => parrafo(n, k === p.notasMontos.length - 1 ? 'margin:0' : '')).join('')) : '';
+  const montos = p.filas.length > 0 || p.notasMontos.length > 0 ? bloque('Valores preliminares', (p.filas.length > 0 ? tablaMontos(p.filas) : '') + p.notasMontos.map((n, k) => parrafo(n, k === p.notasMontos.length - 1 ? 'margin:0' : '')).join('')) : '';
   let pago = '';
   if (!p.diferido) {
     const caja = p.transferencia
@@ -128,6 +128,10 @@ function envolverHtml(titulo: string, filas: string, d: { whatsappHeadCoach: str
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${escapar(titulo)}</title></head><body style="margin:0;padding:0;background-color:${NEGRO}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${NEGRO}"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%"><tr><td align="left" style="background-color:${NEGRO};padding:8px 28px 22px 28px;border-bottom:6px solid ${AMARILLO}"><div style="font-family:${FUENTE};font-size:28px;line-height:32px;font-weight:bold;font-style:italic;letter-spacing:1px;text-transform:uppercase;color:${AMARILLO}">HURACÁN ALL STARS</div><div style="padding-top:4px;font-family:${FUENTE};font-size:14px;line-height:20px;color:#FFFFFF">The power from the wind</div></td></tr><tr><td style="background-color:#FFFFFF"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${filas}</table></td></tr>${pie}</table></td></tr></table></body></html>`;
 }
 
+/* Flujo simplificado (dic 2026): el head coach decide el equipo y el valor final; el correo lo dice siempre. */
+const AVISO_EQUIPOS = 'Son preliminares: tu head coach te confirmará por WhatsApp el equipo al que te presentas.';
+const AVISO_VALORES = 'Son valores preliminares, sin promociones: tu head coach te confirmará por WhatsApp el equipo y el valor final antes de que pagues.';
+
 export function construirCorreo(d: DatosCorreo, transferencia: string | undefined): { asunto: string; texto: string; html: string } {
   const i = d.evaluacion.ingresoEstimado;
   const equipos = d.evaluacion.equipos.map((e) => e.nombre).join(', ') || 'por definir con el head coach';
@@ -145,7 +149,7 @@ export function construirCorreo(d: DatosCorreo, transferencia: string | undefine
     filas.push({ etiqueta: i.mensualidadEnEfectivo ? 'Mensualidad (en efectivo al head coach en la primera clase)' : 'Mensualidad', valor: formatoPeso(i.mensualidad) });
     filas.push({ etiqueta: 'Primera cuota de vestimenta de entrenamiento', valor: formatoPeso(i.ropaPrimeraCuota) });
     if (i.cinta > 0) filas.push({ etiqueta: 'Cinta de entrenamiento', valor: formatoPeso(i.cinta) });
-    filas.push({ etiqueta: d.sinInstruccionesPago ? 'Total estimado de ingreso (no es saldo pendiente)' : 'Total a transferir (estimado)', valor: formatoPeso(i.total), total: true });
+    filas.push({ etiqueta: d.sinInstruccionesPago ? 'Total estimado de ingreso (no es saldo pendiente)' : 'Total preliminar de ingreso', valor: formatoPeso(i.total), total: true });
   }
   /* El orden de notas y filas es el del texto plano: en inicio diferido la nota va tras la fila. */
   if (d.sinInstruccionesPago) notasMontos.push('Si ya realizaste pagos, se conservan. No realices un nuevo pago por este correo; consulta el saldo con el head coach.');
@@ -157,7 +161,7 @@ export function construirCorreo(d: DatosCorreo, transferencia: string | undefine
           : ''
       }`;
   const montos = [...filas.map((f) => `${f.etiqueta}: ${f.valor}`), ...notasMontos];
-  if (!sinPago) notasMontos.push('El monto es una estimación sin promociones. El head coach confirma equipo, promoción y monto final.');
+  if (!sinPago) notasMontos.push(AVISO_VALORES);
   const lineas = [
     d.actualizada ? `Información actualizada de la preinscripción de ${d.atleta} para la temporada 2027. Este correo reemplaza al anterior; no es una nueva inscripción. Edad durante 2027: ${d.evaluacion.edad} años.` : `Recibimos la preinscripción de ${d.atleta} para la temporada 2027.`,
     `Código de postulación: ${d.codigo}`,
@@ -165,14 +169,14 @@ export function construirCorreo(d: DatosCorreo, transferencia: string | undefine
     '',
     sinEquipo
       ? 'Por ahora no tenemos un equipo sugerido para estos datos. El head coach te orientará por WhatsApp.'
-      : `Equipos sugeridos: ${equipos}. El head coach confirma el equipo final.`,
+      : `Equipos sugeridos (preliminares): ${equipos}. ${AVISO_EQUIPOS}`,
     lineaJornada(d),
     '',
     ...montos,
     ...(sinPago
       ? ['', cierre]
       : [
-          'El monto es una estimación sin promociones. El head coach confirma equipo, promoción y monto final.',
+          AVISO_VALORES,
           '',
           transferencia ? `Datos de transferencia:\n${transferencia}` : 'Los datos de transferencia te los enviará el head coach.',
           '',

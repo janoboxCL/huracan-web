@@ -1,7 +1,7 @@
 /* Capa de acceso a datos del CRM. Las páginas solo conocen esta interfaz: hay una
    implementación real (Supabase, `supabase.ts`) y una de demostración en memoria (`demo.ts`). */
 
-import type { Administrador, Ajustes, CambiosPostulacion, DatosNuevoUsuario, JornadaAdmin, Pago, Postulacion, Usuario, CanalFicha, Ficha, FichaResumen } from './tipos.ts';
+import type { Administrador, Ajustes, CambiosPostulacion, DatosNuevoUsuario, JornadaAdmin, Pago, Postulacion, Usuario, CanalFicha, Cobro, Concepto, Ficha, FichaResumen, NuevoPago } from './tipos.ts';
 
 export type ResultadoLogin = { ok: true } | { ok: false; motivo: 'credenciales' | 'red' | 'otro' };
 
@@ -53,6 +53,22 @@ export interface Repositorio {
   listarTodosLosPagos(): Promise<Pago[]>;
   crearPago(postulacionId: string, concepto: string, monto: number): Promise<Pago>;
   confirmarPago(pagoId: string, usuarioId: string): Promise<Pago>;
+  /** Registra un pago ya confirmado por quien lo anota (modelo de cobros y abonos). */
+  registrarPago(pago: NuevoPago, usuarioId: string): Promise<Pago>;
+  /** Anula (borra) un pago registrado por error. */
+  anularPago(pagoId: string): Promise<void>;
+
+  /** Cobros de una atleta, en orden. */
+  listarCobros(postulacionId: string): Promise<Cobro[]>;
+  /** Todos los cobros (para calcular el estado de pago en la lista). */
+  listarTodosLosCobros(): Promise<Cobro[]>;
+  /** Deja los cobros de la atleta tal como la lista: actualiza los que traen id, crea los nuevos y borra los que faltan. */
+  guardarCobros(postulacionId: string, cobros: readonly (Omit<Cobro, 'id' | 'postulacion_id' | 'creado_en'> & { id?: string })[]): Promise<Cobro[]>;
+
+  /** Catálogo de conceptos de cobro (activos e inactivos), en orden. */
+  listarConceptos(): Promise<Concepto[]>;
+  /** Crea (sin id) o actualiza un concepto del catálogo. */
+  guardarConcepto(concepto: Omit<Concepto, 'id'> & { id?: string }): Promise<Concepto>;
 
   /** Todas las jornadas (abiertas, cerradas y pasadas), sin filtrar. */
   listarJornadas(): Promise<JornadaAdmin[]>;
